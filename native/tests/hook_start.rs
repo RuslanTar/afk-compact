@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::twin::{Case, NOW_S, SID, STARTED, Step, Who, World, text};
+use common::twin::{Case, NOW_S, SID, STARTED, Step, Who, World, first_difference, text};
 
 const WAITS: &str = "home/.local/state/afk-compact/handoffs/.watch";
 const PIDS: &str = "home/.local/state/afk-compact/handoffs/.sessions/by-pid";
@@ -1353,26 +1353,18 @@ fn a_late_start_files_nothing_in_a_wrong_folder() {
     });
 }
 
-/// A queue program that takes all its time and ignores TERM; with `$QUICK` one that fails at once. Each
-/// call of it is one line in a file.
-const SLOW_QUEUE: &str = "echo $$ >>\"$HOME/queue.asked\"
-[ -z \"${QUICK-}\" ] || exit 1
+/// A queue program that takes all its time and ignores TERM.
+const SLOW_QUEUE: &str = "echo $$ >\"$HOME/queue.pid\"
 trap '' TERM
-echo $$ >\"$HOME/queue.pid\"
 exec sleep 30";
 
 /// A compaction's start that asks that program, over its record.
-fn compaction(w: &World, name: &str, steps: impl IntoIterator<Item = Step>) -> Case {
+fn compaction(w: &World, name: &str, s: Step) -> Case {
     program(w, "git", SLOW_GIT);
     program(w, "queue", SLOW_QUEUE);
     let queue = options(&format!("\"queue_cmd\":\"{}\"", w.at("bin/queue")));
-    let c = rec(
-        scanned(Case::new(name).file(SETTINGS, queue)),
-        N1,
-        5.0,
-        CLASSIC_REC,
-    );
-    steps.into_iter().fold(c, Case::step)
+    let c = scanned(Case::new(name).file(SETTINGS, queue));
+    rec(c, N1, 5.0, CLASSIC_REC).step(s)
 }
 
 fn compact_start() -> Step {
@@ -1386,14 +1378,14 @@ fn marks(left: &common::twin::Left) -> (bool, bool) {
     (has("ss-seen"), has("resume-claimed"))
 }
 
-/// What is wrong with the block of the case's call `n`: it is whole, both marks are taken, each call has
-/// asked the queue, and the program is not written down as one that timed out.
-fn block_lost(r: &common::twin::Ran, n: usize) -> Option<String> {
-    let (answer, left) = &r[n];
+/// What is wrong with the block: it is whole, both marks are taken, the queue was asked, and the program is
+/// not written down as one that timed out.
+fn block_lost(r: &common::twin::Ran) -> Option<String> {
+    let (answer, left) = &r[0];
     let marks = marks(left);
     let out = String::from_utf8_lossy(&answer.1);
     let whole = out.contains("git: branch main") && out.ends_with("}}\n");
-    let asked = text(left, "home/queue.asked").lines().count() == n + 1;
+    let asked = !text(left, "home/queue.pid").is_empty();
     let blamed = text(left, "/queue-state.json") + &text(left, CLASSIC);
     let blamed = blamed.contains("\"why\":\"timeout\"");
     (!whole || marks != (true, true) || !asked || blamed).then(|| {
@@ -1406,45 +1398,38 @@ fn block_lost(r: &common::twin::Ran, n: usize) -> Option<String> {
 fn a_compaction_gives_its_block_in_time() {
     let w = world("startqueue");
     let s = supervised(&w, "0.9", compact_start());
-    let c = compaction(&w, "slow queue", [s]);
-    in_time(&w, &c, |r| block_lost(r, 0));
+    let c = compaction(&w, "slow queue", s);
+    in_time(&w, &c, block_lost);
 }
 
-/// One that is ended while it waits for the queue, by an end nobody told it, has taken no mark: the block
-/// is there for another start.
-#[test]
-fn a_compaction_takes_its_marks_after_it_waited() {
-    let w = world("startmark");
-    let ended = ended_after(supervised(&w, "0", compact_start()), "1.5");
-    let next = env(compact_start(), "QUICK", "1");
-    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
-    let c = compaction(&w, "ended at the queue", [ended, env(next, "PATH", &path)]);
-    in_time(&w, &c, |r| {
-        let (out, first) = (&r[0].0.1, marks(&r[0].1));
-        let asked = !text(&r[0].1, "home/queue.pid").is_empty();
-        let bad = !out.is_empty() || first != (false, false) || !asked;
-        let bad = bad.then(|| format!("marks taken: {first:?}, asked: {asked}, out: {out:?}"));
-        bad.or_else(|| block_lost(r, 1))
-    });
-}
-
-/// A start whose first git call waits until another start, made meanwhile, has ended: then the first goes
-/// on. Each answer is in a file of its own. `alone`: the other one took too long.
-const BESIDE: &str = "cat >\"$HOME/in\"
-\"$@\" <\"$HOME/in\" >\"$HOME/out1\" &
-n=0
-until [ -d \"$HOME/first\" ] || [ $n -gt 60 ]; do sleep 0.05; n=$((n+1)); done
-\"$@\" <\"$HOME/in\" >\"$HOME/out2\"
-: >\"$HOME/ended\"
+/// Starts beside each other, by the words of `$PLAN`: `N1` and `P1` make start 1, native or Perl's, and go on
+/// once it waits in git or has ended; `g1` lets its git go on and waits for its end; `k1` ends it where it
+/// waits; `L` lays a later compaction's record. Each start's answer is in a file of its own.
+const STARTS: &str = "cat >\"$HOME/in\"
+ended() { until [ -e \"$HOME/end$i\" ]; do sleep 0.05; done; }
+for w in $PLAN; do
+  i=${w#?}
+  export START=$i
+  case $w in
+  N*) (\"$@\" <\"$HOME/in\" >\"$HOME/out$i\" & echo $! >\"$HOME/pid$i\"; wait $!; : >\"$HOME/end$i\") 2>/dev/null & ;;
+  P*) (env -u STORE_HELPER perl \"$STORE_PLUGIN_ROOT/helper/main.pl\" hook SessionStart <\"$HOME/in\" >\"$HOME/out$i\" &
+    echo $! >\"$HOME/pid$i\"; wait $!; : >\"$HOME/end$i\") 2>/dev/null & ;;
+  g*) : >\"$HOME/go$i\"; ended ;;
+  k*) kill -KILL \"$(cat \"$HOME/pid$i\")\"; ended; : >\"$HOME/go$i\" ;;
+  L) mv \"$HOME/later\" \"$LATER\" ;;
+  esac
+  case $w in [NP]*) until [ -e \"$HOME/at$i\" ] || [ -e \"$HOME/end$i\" ]; do sleep 0.05; done ;; esac
+done
 wait
+rm -f \"$HOME\"/pid*
 exit 0";
 
-/// Git's side of it.
-const WAITING_GIT: &str = "if mkdir \"$HOME/first\" 2>/dev/null; then
+/// Git's side of it: a start's first call waits for its word, inside git's own 2 s.
+const WAITING_GIT: &str = "case \" $* \" in *' status '*)
+  : >\"$HOME/at$START\"
   n=0
-  until [ -e \"$HOME/ended\" ] || [ $n -gt 14 ]; do sleep 0.1; n=$((n+1)); done
-  [ -e \"$HOME/ended\" ] || echo >\"$HOME/alone\"
-fi";
+  until [ -e \"$HOME/go$START\" ] || [ $n -gt 16 ]; do sleep 0.1; n=$((n+1)); done ;;
+esac";
 
 /// The records of a compaction that kept Claude Code's own form.
 fn native_rec() -> String {
@@ -1463,136 +1448,314 @@ fn agents(more: &str) -> String {
 /// A nonce, its age in seconds, the record's other fields.
 type Made = (&'static str, f64, String);
 
-/// The nonces of the blocks that were claimed.
-fn claims(l: &common::twin::Left) -> Vec<String> {
-    let l = text(l, CLASSIC);
-    let l = l.lines().filter(|l| l.contains("\"resume_inject\""));
-    let nonce = |l: &str| l.split("\"nonce\":\"").nth(1).unwrap()[..8].to_string();
-    let mut l: Vec<String> = l.map(nonce).collect();
-    l.sort();
-    l
+/// Some starts beside each other, and what Perl's own do.
+struct Beside {
+    name: &'static str,
+    recs: Vec<Made>,
+    /// `$PLAN`, with `s` for `N` or `P`.
+    plan: &'static str,
+    /// For each start words of its block; none: it prints nothing.
+    says: &'static [&'static str],
+    /// The records that a start took, and the blocks that were claimed.
+    seen: &'static [&'static str],
+    claimed: &'static [&'static str],
 }
 
-/// Two starts, the second whole while the first waits for git, print what Perl's print one after the
-/// other: the first one's record is not the second one's, and with no other record that one has nothing.
-fn beside(tag: &str, cases: &[(&str, Vec<Made>)]) {
+/// The names of the files in the session's folder `dir`.
+fn names(l: &common::twin::Left, dir: &str) -> Vec<String> {
+    let dir = at(&format!("/{dir}/"));
+    let l = l.iter().filter_map(|f| f.0.to_str()?.strip_prefix(&dir));
+    l.map(String::from).collect()
+}
+
+/// The same starts, all Perl's, all native and mixed in both orders, end the same: each prints what Perl's
+/// prints, and every file is as Perl leaves it. Each record has evidence of its own, which its block names.
+fn beside(tag: &str, cases: &[Beside]) {
     let w = world(tag);
     program(&w, "git", &format!("{WAITING_GIT}\n{SLOW_GIT}"));
     let path = format!("{}:/usr/bin:/bin", w.at("bin"));
-    let go = env(compact_start(), "PATH", &path);
-    for (name, recs) in cases {
-        let c = scanned(Case::new(name));
-        let c = recs.iter().fold(c, |c, (n, s, more)| rec(c, n, *s, more));
-        let turns = c.clone().file("home/ended", "").step(go.clone());
-        let perl = w.run(Who::Perl, &turns.step(go.clone()));
-        let want = [0, 1].map(|i| String::from_utf8_lossy(&perl[i].0.1).into_owned());
-        assert!(!want[0].is_empty(), "{name}");
-        let both = Step {
-            shell: Some(BESIDE),
-            ..go.clone()
-        };
-        in_time(&w, &c.step(both), |r| {
-            let left = &r[0].1;
-            if !text(left, "home/alone").is_empty() {
-                return Some("the second start took too long".into());
-            }
-            let outs = ["home/out1", "home/out2"].map(|f| text(left, f));
-            let own = (claims(left), claims(&perl[1].1));
-            (outs != want || own.0 != own.1)
-                .then(|| format!("claims {own:?}\n  native {outs:?}\n  perl   {want:?}"))
-        });
-    }
-}
-
-/// The newest record is the first start's from the moment it looks: a subagent's start that comes while it
-/// waits takes the older record, which is the subagent's, or nothing.
-#[test]
-fn a_second_start_leaves_the_record_of_one_that_waits() {
-    let main = || (N2, 3.0, CLASSIC_REC.to_string());
-    beside(
-        "startbeside",
-        &[
-            ("a subagent's", vec![(N1, 5.0, agents(CLASSIC_REC)), main()]),
-            ("one record", vec![main()]),
-            ("two records", vec![(N1, 5.0, CLASSIC_REC.into()), main()]),
-        ],
-    );
-}
-
-/// The same after compactions that kept Claude Code's own form.
-#[test]
-fn a_second_start_goes_on_to_the_next_native_record() {
-    let main = || (N2, 3.0, native_rec());
-    beside(
-        "startnative",
-        &[
-            ("two records", vec![(N1, 5.0, native_rec()), main()]),
-            ("one record", vec![main()]),
-            (
-                "a subagent's",
-                vec![(N1, 5.0, agents(&native_rec())), main()],
-            ),
-        ],
-    );
-}
-
-/// A start that was ended leaves its record to the next start, but not once a later compaction has a record
-/// of its own: that one's block is the later one's, as in Perl.
-#[test]
-fn an_ended_start_leaves_a_later_compaction_its_own_record() {
-    let w = world("startlater");
-    program(&w, "git", SLOW_GIT);
-    let native = native_rec();
-    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
-    let ended = env(supervised(&w, "0", compact_start()), "GIT_S", "1.7");
-    let ended = ended_after(ended, "1.5");
-    let next = env(compact_start(), "PATH", &path);
-    let mut later = next.clone();
-    let (file, body) = record(N2, 1.0, &native.replace("\"auto\"", "\"precompute\""));
-    later.more.push((file, body.into()));
+    let (later, body) = record(N2, 1.0, &native_rec().replace("\"auto\"", "\"precompute\""));
     let slot = format!(
         "{{\"v\":1,\"ts\":\"{}\",\"seq\":1,\"tasks\":[{{\"id\":\"b1\",\"type\":\"shell\",\"status\":\"running\"}}],\"crons\":[]}}\n",
         ago(60.0)
     );
-    let c = |n: &str| {
-        let c = scanned(Case::new(n)).file(&at("/bg/slot-0.json"), &slot);
-        rec(c, N1, 5.0, &native).step(ended.clone())
-    };
-    // a nonce that only a step holds would be taken for a drawn one (common/twin.rs name_drawn)
-    let of_later = c("a later compaction").file("home/later", N2).step(later);
-    let perl = w.run(Who::Perl, &of_later);
-    assert_eq!(claims(&perl[1].1), [N2]);
-    assert!(!perl[1].0.1.is_empty());
-    in_time(&w, &of_later, |r| {
-        let cut = r[0].0.1.is_empty() && marks(&r[0].1) == (false, false);
-        let same = r[1].0.1 == perl[1].0.1 && claims(&r[1].1) == [N2];
-        let out = String::from_utf8_lossy(&r[1].0.1);
-        (!cut || !same).then(|| format!("ended: {cut}, claims {:?}, {out}", claims(&r[1].1)))
-    });
-    in_time(&w, &c("the next start").step(next), |r| {
-        let cut = r[0].0.1.is_empty() && marks(&r[0].1) == (false, false);
-        let good = !r[1].0.1.is_empty() && claims(&r[1].1) == [N1];
-        (!cut || !good).then(|| format!("ended: {cut}, claims {:?}", claims(&r[1].1)))
-    });
+    let mut bad = Vec::new();
+    for b in cases {
+        let c = scanned(Case::new(b.name)).file(&at("/bg/slot-0.json"), &slot);
+        let mut c = b.recs.iter().fold(c, |c, (n, s, more)| rec(c, n, *s, more));
+        for n in [N1, N2] {
+            let row = format!("{{\"origin\":\"/e/of-{n}\",\"copy\":null,\"status\":\"ref-only\"}}");
+            let row = format!("{{\"v\":1,\"evidence_rows\":[{row}]}}\n");
+            c = c.file(&at(&format!("/checkpoint/{n}.json")), row);
+        }
+        if b.plan.contains('L') {
+            c = c.file("home/later", &body);
+        }
+        // the starts of `who`; one whose git was too late for its own 2 s is made again
+        let run = |who: &str| {
+            let mut plan = b.plan.to_string();
+            for (i, h) in who.chars().enumerate() {
+                plan = plan.replace(&format!("s{}", i + 1), &format!("{h}{}", i + 1));
+            }
+            let s = env(env(compact_start(), "PATH", &path), "PLAN", &plan);
+            let mut s = env(s, "LATER", &w.at(&later));
+            s.shell = Some(STARTS);
+            let c = c.clone().step(s);
+            let outs = |r: &common::twin::Ran| -> Vec<String> {
+                let all = 1..=b.says.len();
+                all.map(|i| text(&r[0].1, &format!("home/out{i}")))
+                    .collect()
+            };
+            let all = (0..5).map(|_| w.run(Who::Native, &c));
+            let mut all = all.map(|r| (outs(&r), r));
+            let quick = all.find(|(o, _)| !o.iter().any(|o| o.contains("ot measured (")));
+            quick.unwrap_or_else(|| panic!("{}, {who}: the machine is too slow", b.name))
+        };
+        let n = b.says.len();
+        let (said, perl) = run(&"P".repeat(n));
+        for (out, words) in said.iter().zip(b.says) {
+            let good = out.contains(words) && out.is_empty() == words.is_empty();
+            assert!(good, "{}, Perl: {said:?}", b.name);
+        }
+        assert_eq!(names(&perl[0].1, "ss-seen"), b.seen, "{}", b.name);
+        assert_eq!(names(&perl[0].1, "resume-claimed"), b.claimed, "{}", b.name);
+        let mixed: &[&str] = match n {
+            2 => &["NN", "NP", "PN"],
+            _ => &["NNN", "NPN", "PNP"],
+        };
+        for who in mixed {
+            let (own, r) = run(who);
+            let print = |l: &[String]| -> Vec<bool> { l.iter().map(|o| !o.is_empty()).collect() };
+            if own != said {
+                let (a, b) = (print(&own), print(&said));
+                bad.push(format!("{}, {who}: who prints {a:?}, Perl {b:?}", c.name));
+            }
+            bad.extend(first_difference(&r, &perl).map(|d| format!("{}, {who}: {d}", c.name)));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Once a block is claimed nobody else gives it: it is printed before the rows that can wait for a log's
-/// lock, here one that another process holds to the end.
+/// Two starts at once, one of them perhaps a subagent's, whose payload is the main session's own: the second
+/// leaves the record that the first measures for.
+#[test]
+fn a_second_start_leaves_the_record_of_one_that_waits() {
+    let plan = "s1 s2 g2 g1";
+    let main = || (N2, 3.0, CLASSIC_REC.to_string());
+    beside(
+        "startbeside",
+        &[
+            Beside {
+                name: "a subagent's",
+                recs: vec![(N1, 5.0, agents(CLASSIC_REC)), main()],
+                plan,
+                says: &["of-aaaa0002", ""],
+                seen: &[N1, N2],
+                claimed: &[N2],
+            },
+            Beside {
+                name: "one record",
+                recs: vec![main()],
+                plan,
+                says: &["of-aaaa0002", ""],
+                seen: &[N2],
+                claimed: &[N2],
+            },
+            Beside {
+                name: "two records",
+                recs: vec![(N1, 5.0, CLASSIC_REC.into()), main()],
+                plan,
+                says: &["of-aaaa0002", "of-aaaa0001"],
+                seen: &[N1, N2],
+                claimed: &[N1, N2],
+            },
+        ],
+    );
+}
+
+/// The same after compactions that kept Claude Code's own form. What Perl does with the second start there is
+/// no rule to keep: after a precompute's record it prints the block for a compaction nobody shaped, after two
+/// of one actor the older one's whole block.
+#[test]
+fn a_second_start_after_a_native_compaction_is_as_perls() {
+    let plan = "s1 s2 g2 g1";
+    let main = || (N2, 3.0, native_rec());
+    beside(
+        "startnative",
+        &[
+            Beside {
+                name: "one record",
+                recs: vec![main()],
+                plan,
+                says: &["facts only", ""],
+                seen: &[N2],
+                claimed: &[N2],
+            },
+            Beside {
+                name: "two records",
+                recs: vec![(N1, 5.0, native_rec()), main()],
+                plan,
+                says: &["facts only", "of-aaaa0001"],
+                seen: &[N1, N2],
+                claimed: &[N1, N2],
+            },
+            Beside {
+                name: "a subagent's",
+                recs: vec![(N1, 5.0, agents(&native_rec())), main()],
+                plan,
+                says: &["facts only", ""],
+                seen: &[N1, N2],
+                claimed: &[N2],
+            },
+            Beside {
+                name: "a precompute's",
+                recs: vec![(N2, 3.0, native_rec().replace("\"auto\"", "\"precompute\""))],
+                plan,
+                says: &["facts only", "hookSpecificOutput"],
+                seen: &[N2],
+                claimed: &[N2, "drawn-01"],
+            },
+        ],
+    );
+}
+
+/// A start that is ended while it waits for git has its record's mark: no later start takes that record, and
+/// a later compaction's start takes the later one.
+#[test]
+fn the_record_of_an_ended_start_is_no_later_ones() {
+    let main = || (N2, 3.0, CLASSIC_REC.to_string());
+    beside(
+        "startended",
+        &[
+            Beside {
+                name: "the older record's",
+                recs: vec![(N1, 5.0, CLASSIC_REC.into()), main()],
+                plan: "s1 s2 k2 g1 s3 g3",
+                says: &["of-aaaa0002", "", ""],
+                seen: &[N1, N2],
+                claimed: &[N2],
+            },
+            Beside {
+                name: "one beside it",
+                recs: vec![main()],
+                plan: "s1 s2 g2 k1 s3 g3",
+                says: &["", "", ""],
+                seen: &[N2],
+                claimed: &[],
+            },
+            Beside {
+                name: "a later compaction's",
+                recs: vec![(N1, 5.0, native_rec())],
+                plan: "s1 k1 L s2 g2",
+                says: &["", "facts only"],
+                seen: &[N1, N2],
+                claimed: &[N2],
+            },
+        ],
+    );
+}
+
+/// A start whose stdout is a full pipe: what the session's logs hold while it waits to print is put aside,
+/// then the pipe is read.
+const STUCK: &str = "exec 5<&0
+p=\"$HOME/pipe\"
+mkfifo \"$p\"
+exec 3<>\"$p\"
+perl -MFcntl -e 'sysopen(F, $ARGV[0], O_WRONLY | O_NONBLOCK) or die; for my $n (4096, 1) { 1 while syswrite(F, \"x\" x $n) }' \"$p\"
+\"$@\" <&5 >\"$p\" 3>&- &
+n=0
+until [ -e \"$S/resume-claimed/$N\" ] || [ $n -gt 80 ]; do sleep 0.05; n=$((n+1)); done
+sleep 0.5
+cat \"$S.classic.jsonl\" >\"$HOME/rows-then\"
+[ ! -e \"$S/stamps.log\" ] || echo >\"$HOME/stamps-then\"
+exec 4<\"$p\"
+cat <&4 &
+exec 3>&- 4<&-
+wait
+rm \"$p\"
+exit 0";
+
+/// Once a block is claimed nobody else gives it: it is printed before both of its rows, which can wait for a
+/// log's lock.
 #[test]
 fn a_block_is_printed_before_its_rows() {
     let w = world("startrows");
     program(&w, "git", SLOW_GIT);
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
     for (name, more) in [("ours", CLASSIC_REC.to_string()), ("native", native_rec())] {
-        let mut s = supervised(&w, "0", compact_start());
-        s.held = Some(at("/stamps.log"));
+        let s = env(env(compact_start(), "PATH", &path), "S", &w.at(&at("")));
+        let mut s = env(s, "N", N1);
+        s.shell = Some(STUCK);
         let c = rec(scanned(Case::new(name)), N1, 5.0, &more).step(s);
-        in_time(&w, &c, |r| {
-            let out = String::from_utf8_lossy(&r[0].0.1).into_owned();
-            let marks = marks(&r[0].1);
-            (marks != (true, true) || !out.ends_with("}}\n"))
-                .then(|| format!("marks taken: {marks:?}, printed: [{out}]"))
+        let r = w.run(Who::Native, &c);
+        let (out, left) = (String::from_utf8_lossy(&r[0].0.1), &r[0].1);
+        assert_eq!(marks(left), (true, true), "{name}");
+        assert!(
+            out.starts_with('x') && out.ends_with("}}\n"),
+            "{name}: {out}"
+        );
+        let row = "\"ev\":\"resume_inject\"";
+        let then = text(left, "home/rows-then");
+        assert!(
+            then.contains("\"ev\":\"measure\"") && !then.contains(row),
+            "{name}: {then}"
+        );
+        assert!(text(left, "home/stamps-then").is_empty(), "{name}");
+        assert!(text(left, CLASSIC).contains(row), "{name}");
+        assert!(!text(left, "/stamps.log").is_empty(), "{name}");
+    }
+}
+
+/// A git whose last call, the one that says whether a merge is under way, takes `$LAST_S` seconds.
+const SLOW_LAST_GIT: &str = "case \" $* \" in
+*' status '*) echo '## main' ;;
+*' --short=12 '*) echo 000000000007 ;;
+*' --git-common-dir '*) printf '/r/.git\\n/r\\n%040d\\n' 7 ;;
+*) echo >\"$HOME/asked-last\"; sleep \"$LAST_S\"; printf '%s\\n/r\\n' \"$HOME/g\" ;;
+esac";
+
+/// A merge is never left out in silence because the hook's limit cut that call. One that took all of git's own
+/// time says nothing, as in Perl.
+#[test]
+fn a_cut_look_for_a_merge_is_told() {
+    let w = world("startmerge");
+    program(&w, "git", SLOW_LAST_GIT);
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
+    let ours = CLASSIC_REC.to_string();
+    let c = |n: &str, more: &str| {
+        let c = scanned(Case::new(n)).file("home/g/MERGE_HEAD", "7\n");
+        rec(c, N1, 5.0, more)
+    };
+    for (name, more, words) in [
+        ("ours", &ours, "git: not measured (timeout)"),
+        (
+            "native",
+            &native_rec(),
+            "Not measured (out of time): whether a merge or rebase is in progress.",
+        ),
+    ] {
+        // 1.2 s are left for the waits
+        let s = env(supervised(&w, "2.2", compact_start()), "LAST_S", "1.6");
+        in_time(&w, &c(name, more).step(s), |r| {
+            let out = String::from_utf8_lossy(&r[0].0.1);
+            let asked = !text(&r[0].1, "home/asked-last").is_empty();
+            (!asked || !out.contains(words)).then(|| format!("asked: {asked}, printed: [{out}]"))
         });
     }
+    let free = |n: &str, secs: &str| {
+        let s = env(env(compact_start(), "PATH", &path), "LAST_S", secs);
+        c(n, &ours).step(s)
+    };
+    let ran = w.same(&[free("quick", "0"), free("git's own time", "2.5")]);
+    let said = |i: usize| String::from_utf8_lossy(&ran[i][0].0.1).into_owned();
+    let both = [said(0), said(1)].map(|s| (s.contains("git: branch main"), s.contains("merge in")));
+    assert_eq!(
+        both,
+        [(true, true), (true, false)],
+        "{} {}",
+        said(0),
+        said(1)
+    );
 }
 
 /// A queue program that had all of its own time and did not answer has timed out, also when the time its end
@@ -1601,11 +1764,12 @@ fn a_block_is_printed_before_its_rows() {
 fn a_queue_that_had_its_time_is_told_of() {
     let w = world("startblame");
     let mut s = ended_after(supervised(&w, "0", compact_start()), "8");
-    // 3.3 s for the waits: the queue's 3 s fit when the start took less than 0.3 s, and 0.3 s more go by
-    // before a program that ignores TERM is ended
-    s.env.retain(|(k, _)| *k != "STORE_HOOK_LIMIT");
-    let s = env(s, "STORE_HOOK_LIMIT", "3.9");
-    let c = compaction(&w, "slow queue", [s]);
+    // git takes 0.6 s, so the queue's own time ends 3.5 s after the helper's start, however slow git is. The
+    // limit's ends 3.9 s after the fork: later, and before a program that ignores TERM is ended, 0.3 s on
+    s.env
+        .retain(|(k, _)| !matches!(*k, "STORE_HOOK_LIMIT" | "LATE" | "GIT_S"));
+    let s = env(env(s, "STORE_HOOK_LIMIT", "4.5"), "LATE", "0.15");
+    let c = compaction(&w, "slow queue", env(s, "GIT_S", "0.2"));
     in_time(&w, &c, |r| {
         let said = text(&r[0].1, "/queue-state.json");
         (!said.contains("\"why\":\"timeout\"")).then_some(said)
@@ -1632,11 +1796,11 @@ fn a_compaction_gives_its_block_in_time_after_a_slow_launcher() {
     let s = env(s, "STORE_RECORD_NOTE", &w.at("home/note"));
     let mut s = env(s, "PATH", &format!("{}:/usr/bin:/bin", w.at("bin")));
     (s.launcher, s.shell) = (Some("/bin/sh"), Some(SUPERVISED));
-    let c = compaction(&w, "slow launcher", [s]);
+    let c = compaction(&w, "slow launcher", s);
     in_time(&w, &c, |r| {
         let note = text(&r[0].1, "home/note");
         let native = note.contains("helper=native");
-        block_lost(r, 0)
+        block_lost(r)
             .or_else(|| (!native).then(|| "not native".into()))
             .map(|why| format!("{note} {why}"))
     });
