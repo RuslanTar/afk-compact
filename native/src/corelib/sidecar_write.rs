@@ -174,7 +174,7 @@ pub fn write(
 /// the path.
 pub fn note_scratchpad(sid_dir: &[u8], path: &PStr, source: &str) -> Result<(), Died> {
     let fits = util::length(path) <= 4096 && !path.b.iter().any(|c| matches!(c, b'\n' | b'\r'));
-    if path.b.first() != Some(&b'/') || !fits {
+    if !util::rooted(&path.b) || !fits {
         return Ok(());
     }
     let file = util::join(&[sid_dir, b"/scratchpad.json"]);

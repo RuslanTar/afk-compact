@@ -311,6 +311,31 @@ impl Cond {
     }
 }
 
+/// A condition with its path in this helper's form: on Windows `exit:C:\\x` is `exit:C:/x`. A marker's
+/// pattern stays.
+fn one_form(s: &PStr, os: crate::plat::OsKind) -> PStr {
+    let mut kinds = ["file:", "exit:", "marker:"].iter();
+    let Some(n) = kinds.find_map(|k| s.b.starts_with(k.as_bytes()).then_some(k.len())) else {
+        return s.clone();
+    };
+    let path = &s.b[n..];
+    if !crate::plat::is_absolute(path, os) {
+        return s.clone();
+    }
+    // the pattern of a marker begins behind the first `:` that is not the drive's
+    let drive = path.iter().position(|&c| c == b':').map_or(0, |i| i + 1);
+    let end = path[drive..]
+        .iter()
+        .position(|&c| c == b':')
+        .filter(|_| s.b[0] == b'm');
+    let end = end.map_or(path.len(), |i| drive + i);
+    let path = crate::plat::output_form(&path[..end], os);
+    PStr {
+        b: [&s.b[..n], path.as_slice(), &s.b[n + end..]].concat(),
+        utf8: s.utf8,
+    }
+}
+
 /// The line of a condition that holds.
 fn done_line(c: &PStr, el: f64, hit: &Hit, notes: &[&'static str], max: usize) -> PStr {
     let mut l = glue(&[&"wait: done ", c, &format!(" after {}s", el.trunc())]);
@@ -415,9 +440,13 @@ pub fn body(
     let _signals = crate::exit::catch_signals(crate::exit::WAIT_CODES);
     let _timer = overrun(max + slack, &max_text, x.internal);
 
-    let conds: Result<Vec<Cond>, End> = wanted.iter().map(|s| cond(w, s)).collect();
+    let os = crate::plat::OsKind::HOST;
+    let conds = wanted.iter().map(|s| cond(w, &one_form(s, os)));
+    let conds: Result<Vec<Cond>, End> = conds.collect();
     let mut conds = conds?;
-    let guards: Result<Vec<Cond>, End> = o.list("while").iter().map(|s| guard(w, s)).collect();
+    let guards = o.list("while");
+    let guards = guards.iter().map(|s| guard(w, &one_form(s, os)));
+    let guards: Result<Vec<Cond>, End> = guards.collect();
     let mut guards = guards?;
     let watched = |conds: &[Cond]| -> Option<(PStr, Vec<Option<f64>>)> {
         let mut l = conds.iter().filter_map(|c| match &c.look {
@@ -498,6 +527,25 @@ mod tests {
     use super::*;
 
     /// skills::wait::_cut, its answers as Perl gives them.
+    #[test]
+    fn a_condition_in_one_form() {
+        use crate::plat::OsKind;
+        let f = |c: &str| String::from_utf8(one_form(&PStr::ascii(c), OsKind::Windows).b).unwrap();
+        assert_eq!(f(r"exit:c:\a\b.output"), "exit:C:/a/b.output");
+        assert_eq!(f(r"marker:C:\a\b:x\d+:y"), r"marker:C:/a/b:x\d+:y");
+        for c in [
+            r"marker:a\b:\d",
+            "pid:7@1",
+            "file:C:/a",
+            r"file:a\b",
+            "exit:",
+        ] {
+            assert_eq!(f(c), c);
+        }
+        let u = PStr::ascii(r"exit:/a\b");
+        assert_eq!(one_form(&u, OsKind::Unix).b, u.b);
+    }
+
     #[test]
     fn a_match_is_cut_and_cleaned() {
         let t = |b: &[u8], n| String::from_utf8(cut(&PStr::bytes(b), n).b).unwrap();

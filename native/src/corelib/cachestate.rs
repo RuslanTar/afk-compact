@@ -208,10 +208,11 @@ fn safe(dir: &[u8]) -> bool {
             if has(&t, b"/.git") || has(&t, b"/.planning") {
                 return false;
             }
-            if t == b"/" || t.is_empty() {
+            let up = fs::dirname(&t);
+            if t == b"/" || t.is_empty() || up == t {
                 break;
             }
-            t = fs::dirname(&t);
+            t = up;
         }
         true
     })
@@ -558,6 +559,19 @@ pub(super) fn whole(n: Num) -> Num {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The folder a session starts in, a repository's most often, says nothing of the cache folder.
+    #[cfg(windows)]
+    #[test]
+    fn the_walk_up_stops_at_the_drive() {
+        // (the tests run in this crate's folder, and the repository's is above it)
+        assert!(std::path::Path::new("../.git").exists());
+        let d = crate::testkit::fresh_dir("cache-safe").unwrap();
+        let d = crate::plat::output_form(&fs::os_text(d.as_os_str()), crate::plat::OsKind::HOST);
+        assert!(safe(&d));
+        assert!(!safe(&util::join(&[&fs::here().unwrap(), b"/target/x"])));
+        std::fs::remove_dir_all(fs::path(&d)).unwrap();
+    }
 
     #[test]
     fn decimal_reads_what_the_perl_patterns_read() {

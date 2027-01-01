@@ -270,7 +270,7 @@ pub fn is_root(p: &[u8], os: OsKind) -> bool {
 /// A clean path's parent: util::dirname under unix rules; under Windows rules also never
 /// shorter than the path's root (`C:/x` gives `C:/`, not the drive-relative `C:`).
 pub fn parent(p: &[u8], os: OsKind) -> Vec<u8> {
-    let d = fs::dirname(p);
+    let d = fs::cut_name(p);
     if os == OsKind::Windows && is_absolute(p, os) {
         let root = split_root(p, os).0;
         if d.len() < root.len() {

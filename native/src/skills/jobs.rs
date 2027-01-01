@@ -8,6 +8,7 @@ use super::core_calls;
 use super::heal::Recipe;
 use super::live::{self, PidState};
 use super::perl::{self, S};
+use super::prune_paths::plain;
 use super::risk;
 use super::sctx::{self, Record, Sctx};
 use super::spec;
@@ -711,8 +712,9 @@ fn runnable(cmd: &PStr, cwd: &PStr) -> bool {
     if BUILTIN.iter().any(|b| util::is(&first, b)) {
         return true;
     }
+    let first = plain(&first, crate::plat::OsKind::HOST);
     if first.b.contains(&b'/') {
-        let p = if first.b[0] == b'/' {
+        let p = if util::rooted(&first.b) {
             first
         } else {
             glue(&[cwd, &"/", &first])

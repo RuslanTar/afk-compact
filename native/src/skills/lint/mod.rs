@@ -412,7 +412,8 @@ fn test_exempt(p: &S) -> bool {
         return false;
     };
     let x = S::text(&crate::plat::fs::os_text(&x));
-    if !x.m(r"\A/[^/]", "") || x.m(r"(?:\A|/)\.\.?(?:/|\z)", "") {
+    let whole = x.m(r"\A/[^/]", "") || cfg!(windows) && crate::corelib::util::is_abs(&x.0.b);
+    if !whole || x.m(r"(?:\A|/)\.\.?(?:/|\z)", "") {
         return false;
     }
     let short = |p: &S| {

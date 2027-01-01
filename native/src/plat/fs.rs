@@ -47,8 +47,17 @@
 
 use std::path::PathBuf;
 
-/// util::dirname: `.` without a `/`; the part before the last `/` run, `/` for a root child.
+/// util::dirname: `.` without a `/`; the part before the last `/` run, `/` for a root child. On Windows never
+/// shorter than the path's root: a walk up from `C:/x` ends at `C:/`, not at `C:` and then `.`, the current folder.
 pub fn dirname(p: &[u8]) -> Vec<u8> {
+    match super::OsKind::HOST {
+        super::OsKind::Unix => cut_name(p),
+        os => super::parent(p, os),
+    }
+}
+
+/// util::dirname's text rule alone.
+pub(super) fn cut_name(p: &[u8]) -> Vec<u8> {
     if !p.contains(&b'/') {
         return b".".to_vec();
     }
@@ -1069,6 +1078,21 @@ mod tests {
         assert_eq!(h(Some(""), None), "");
         assert_eq!(h(None, None), "");
         assert_eq!(h(Some(""), Some("")), "");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_walk_up_ends_at_the_drive() {
+        for (p, want) in [
+            ("C:/a/b", "C:/a"),
+            ("C:/a", "C:/"),
+            ("C:/", "C:/"),
+            ("//s/t/a", "//s/t/"),
+            ("//s/t/", "//s/t/"),
+        ] {
+            assert_eq!(d(p), want, "{p}");
+        }
+        assert_eq!((d("a/b"), d("a")), ("a".to_string(), ".".to_string()));
     }
 
     #[test]
