@@ -243,8 +243,6 @@ pub trait Judge {
     fn grants(&self, i: usize, g: Given) -> bool;
     /// The number of an answer that counts for the ask.
     fn hit(&self, i: usize, at: usize);
-    /// The ask's words stand in an answer that is not read ([`S::unread`]), or that answers such a text.
-    fn unread(&self, i: usize);
 }
 
 struct Quote {
@@ -847,14 +845,6 @@ pub struct LogRow {
     pub descs: Vec<S>,
 }
 
-impl LogRow {
-    /// Whether a text of it is not read ([`S::unread`]).
-    pub fn unread(&self) -> bool {
-        let l = [&self.text, &self.ctx].into_iter();
-        l.chain(&self.note).chain(&self.descs).any(S::unread)
-    }
-}
-
 /// For each ask: whether its quote was found (None: not in the part of a longer file that was read), the
 /// class word of the row it was found in, and that of a row that holds its words alone.
 #[derive(Debug, Default)]
@@ -896,26 +886,6 @@ impl Scan<'_> {
         if self.log.len() > LOG_MAX {
             self.log.remove(0);
         }
-    }
-
-    /// Not as in Perl: an answer that is not read, or what it answers, counts for no ask, and each ask whose words
-    /// stand in it is told. (The log keeps it.)
-    fn unread<'t>(&self, t: &S, all: impl IntoIterator<Item = &'t S>) -> bool {
-        if !t.unread() && !all.into_iter().any(S::unread) {
-            return false;
-        }
-        let ft = fold(t);
-        for (i, q) in self.q.iter().enumerate() {
-            let stands = if q.short {
-                whole_or_item(t, q)
-            } else {
-                q.stands(&ft)
-            };
-            if stands && self.open(i) {
-                self.j.unread(i);
-            }
-        }
-        true
     }
 
     /// Whether the ask still looks for its quote.
@@ -1070,10 +1040,6 @@ impl Scan<'_> {
                 descs: d.descs.clone(),
             },
         );
-        let beside = [&d.ctx, d.asked()].into_iter().chain(&d.note);
-        if self.unread(&d.text, beside.chain(&d.descs)) {
-            return;
-        }
         let ft = fold(&d.text);
         let fw = whole(&d.text);
         for i in 0..self.q.len() {
@@ -1117,9 +1083,6 @@ impl Scan<'_> {
 
     /// One typed message, held against every ask; `asst`: the assistant's text before it.
     fn typed(&mut self, kind: &'static str, t: &S, asst: &S) {
-        if self.unread(t, [asst]) {
-            return;
-        }
         let ft = fold(t);
         let fw = whole(t);
         let numbered = ft.m("$T_ITEM_RE", "");

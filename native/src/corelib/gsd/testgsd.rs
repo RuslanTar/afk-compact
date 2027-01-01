@@ -21,7 +21,6 @@ fn some(p: Option<&PStr>) -> Tv {
 pub(in crate::corelib) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, String> {
     Ok(Some(Ok(match a.name {
         "gsd_text" => texts(&util::text(a.at(0)?)),
-        "gsd_spans" => spans(&util::text(a.at(0)?)),
         "gsd_state" => text(&state_text(&PStr::bytes(a.at(0)?), 60)),
         "gsd_path" => {
             let dirs = [a.opt(2), a.opt(3)];
@@ -35,22 +34,6 @@ pub(in crate::corelib) fn call(a: &Args) -> Result<Option<Result<Tv, Died>>, Str
         }
         _ => return Ok(None),
     })))
-}
-
-/// What blocks.rs finds in a text: the place of each match and group.
-fn spans(t: &PStr) -> Tv {
-    let place = |s: &Option<(usize, usize)>| {
-        let at = |i: usize| util::length(&slice(t, 0, i));
-        s.map_or(Tv::Null, |(a, b)| {
-            text(&PStr::ascii(&format!("{}-{}", at(a), at(b))))
-        })
-    };
-    let all = |l: Vec<Groups>| list(&l, |g| list(g, place));
-    Tv::Arr(vec![
-        all(blocks::heredocs(t)),
-        all(blocks::fences(t)),
-        flag(blocks::choices(t)),
-    ])
 }
 
 /// The readers of one text.

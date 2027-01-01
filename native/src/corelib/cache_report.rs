@@ -76,28 +76,20 @@ impl Amount {
         })
     }
 
-    fn by(self, o: Amount, whole: fn(i128, i128) -> i128, part: fn(f64, f64) -> f64) -> Amount {
-        // a result that neither a signed nor an unsigned whole number holds is a float
-        let own = match (self.whole(), o.whole()) {
-            (Some(a), Some(b)) => {
-                let n = whole(a, b);
-                let signed = i64::try_from(n).ok().map(Num::Iv);
-                signed.or(u64::try_from(n).ok().map(Num::Uv))
-            }
+    fn by(
+        self,
+        o: Amount,
+        whole: fn(i64, i64) -> Option<i64>,
+        part: fn(f64, f64) -> f64,
+    ) -> Amount {
+        let own = match (self.0, o.0) {
+            (Num::Iv(a), Num::Iv(b)) => whole(a, b),
             _ => None,
         };
         own.map_or_else(
             || Amount::of(Num::Nv(part(float(self.0), float(o.0)))),
-            Amount,
+            |n| Amount(Num::Iv(n)),
         )
-    }
-
-    fn whole(self) -> Option<i128> {
-        match self.0 {
-            Num::Iv(i) => Some(i.into()),
-            Num::Uv(u) => Some(u.into()),
-            Num::Nv(_) => None,
-        }
     }
 
     fn max(self, o: Amount) -> Amount {
@@ -118,7 +110,12 @@ impl PartialEq for Amount {
 }
 impl PartialOrd for Amount {
     fn partial_cmp(&self, o: &Amount) -> Option<Ordering> {
-        match (self.whole(), o.whole()) {
+        let whole = |n: Num| match n {
+            Num::Iv(i) => Some(i128::from(i)),
+            Num::Uv(u) => Some(i128::from(u)),
+            Num::Nv(_) => None,
+        };
+        match (whole(self.0), whole(o.0)) {
             (Some(a), Some(b)) => a.partial_cmp(&b),
             _ => float(self.0).partial_cmp(&float(o.0)),
         }
@@ -127,13 +124,13 @@ impl PartialOrd for Amount {
 impl<T: Into<Amount>> Add<T> for Amount {
     type Output = Amount;
     fn add(self, o: T) -> Amount {
-        self.by(o.into(), |a, b| a + b, |a, b| a + b)
+        self.by(o.into(), i64::checked_add, |a, b| a + b)
     }
 }
 impl<T: Into<Amount>> Sub<T> for Amount {
     type Output = Amount;
     fn sub(self, o: T) -> Amount {
-        self.by(o.into(), |a, b| a - b, |a, b| a - b)
+        self.by(o.into(), i64::checked_sub, |a, b| a - b)
     }
 }
 
