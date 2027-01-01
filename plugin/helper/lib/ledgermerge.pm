@@ -103,7 +103,7 @@ sub _lead {
 sub _marks {
     my ($t, $row) = @_;
     (my $u = $t) =~ s/$QUOTED|`[^`]*`/ /g;
-    my $to = qr/(?:$SEP*(?:$RANGE|[UDX]-[0-9]+\b))+/;
+    my $to = qr/(?:$SEP*(?:$RANGE|[UDX]-[0-9]+\b))+/;    # $RANGE holds one group: behind ($to) the next number is skipped
     my @m;
     my $put = sub {
         my ($head, $ids, $st) = @_;
@@ -112,18 +112,18 @@ sub _marks {
                    text => "- Superseded: $head by " . (length $ids ? $ids : 'a later line') . $st };
     };
     my $at = 0;
-    if ($u =~ /\A[\s*_>+-]*superseded:?[*_]*\s*(?=[UDX]-[0-9])(?<h>[^;]*?)\s+by\b\s*(?<to>(?:$to)?)(?<st>$STAMPED)/i) {
+    if ($u =~ /\A[\s*_>+-]*superseded:?[*_]*\s*(?=[UDX]-[0-9])([^;]*?)\s+by\b\s*((?:$to)?)($STAMPED)/i) {
         $at = $+[0];
-        $put->($+{h}, $+{to}, $+{st});
+        $put->($1, $2, $4);
     }
     pos($u) = $at;
-    while ($u =~ /[;.,(|\x{b7}\x{2014}\x{2013}]\s*[*_]*superseded:[*_]*\s*(?=[UDX]-[0-9])(?<h>[^;]*?)\s+by\s+(?<to>$to)(?<st>$STAMPED)(?=\s*(?:\z|[;.,)|\x{b7}\x{2014}\x{2013}\[]))/gi) {
-        $put->($+{h}, $+{to}, $+{st});
+    while ($u =~ /[;.,(|\x{b7}\x{2014}\x{2013}]\s*[*_]*superseded:[*_]*\s*(?=[UDX]-[0-9])([^;]*?)\s+by\s+($to)($STAMPED)(?=\s*(?:\z|[;.,)|\x{b7}\x{2014}\x{2013}\[]))/gi) {
+        $put->($1, $2, $4);
     }
     if (@{ $row || [] }) {
         (my $v = $u) =~ s/\A\s*(?:[-*+]\s+)?[*_]*(?:$SEP*(?:$RANGE|[UDX]-[0-9]+\b))+[*_]*\s*[:.)]?/;/;
-        while ($v =~ /(?:[;,(|\x{b7}\x{2014}\x{2013}]|\s-)\s*(?:status\s+)?superseded\s+by\s+(?<to>$to)(?<st>$STAMPED)/gi) {
-            push @m, { row => 1, old => [@$row], first => [@$row], to => [ _ids_in($+{to}) ], text => '- Superseded: ' . join(', ', @$row) . " by $+{to}$+{st}" };
+        while ($v =~ /(?:[;,(|\x{b7}\x{2014}\x{2013}]|\s-)\s*(?:status\s+)?superseded\s+by\s+($to)($STAMPED)/gi) {
+            push @m, { row => 1, old => [@$row], first => [@$row], to => [ _ids_in($1) ], text => '- Superseded: ' . join(', ', @$row) . " by $1$3" };
         }
     }
     return \@m;
