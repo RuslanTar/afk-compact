@@ -280,8 +280,7 @@ mod tests {
             let hit = choices(&t);
             println!("{unit:?}: {hit} {:?}", at.elapsed());
         }
-        // the patterns that read a quote again and run on the engines: what they go back is what a quoted word
-        // is long, and each word is read for one opening
+        // the arguments' readers, whose engines go back or not
         type Reader = fn(&Val) -> Option<PStr>;
         let args: [(&str, Reader); 2] = [
             ("the root of arguments", crate::corelib::gsd::root_from_args),

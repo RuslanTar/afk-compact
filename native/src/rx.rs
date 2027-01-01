@@ -40,9 +40,8 @@
 //! twice the time for each more word otherwise. What memo.rs does not take is tried at each start with a
 //! greater limit after the other ([`TIERS`]). Both count what they do against one budget ([`Work`]) that a
 //! search has for all its starts, and [`Rx::all`] for all its matches: past it the answer is
-//! [`RxErr::Limit`], which no caller may take for "no match" where that lets something pass. That is some
-//! seconds of processor time at most in a release build, a little more for each 100 KB of text (a step inside
-//! a lookaround or an atomic group costs several times one outside). What the prefilter reads is counted too:
+//! [`RxErr::Limit`], which no caller may take for "no match" where that lets something pass. That is two or
+//! three seconds of processor time in a release build, and more for a text of several 100 KB. What the prefilter reads is counted too:
 //! past its share the search goes on without it. The
 //! `wait` user regex with [`USER_BACKTRACK_LIMIT`] per attempt, and a deadline
 //! if the caller sets one ([`Rx::until`], checked before each attempt and each match of
@@ -101,8 +100,8 @@
 //!   take all (secrets.rs matches the spec's `pem` rule by hand with Perl's limit; `cookie`
 //!   would differ on a header of more than 65,535 `name=value;` pairs);
 //! - fancy-regex runs a repeated group that holds a lookaround or backreference in its own VM,
-//!   one stack entry per pass, with a fixed stack of 1,000,000 entries: past it the match
-//!   answers [`RxErr::Limit`] (`Max stack size exceeded`), where Perl matches;
+//!   one stack entry per pass, with a fixed stack of 1,000,000 entries: past it memo.rs
+//!   goes on, and a pattern that one does not take answers [`RxErr::Limit`], where Perl matches;
 //! - Perl leaves a group set that a negative lookahead which failed has set (`(?!(b)ba)` on `babb`: group 1 is
 //!   `[0,1]`), the engines do not; no pattern of the helper reads such a group;
 //! - a search and a global one stop at their budget ([`Work`]) with [`RxErr::Limit`]; Perl has no limit;
@@ -382,10 +381,17 @@ impl Slow {
     }
 }
 
-/// Whether an attempt went back more often than its limit allows.
+/// Whether an attempt went back more often than its limit allows, or kept more places to go back to than the
+/// engine holds (memo.rs has no such end).
 fn past_limit<T>(r: &Result<T, fancy_regex::Error>) -> bool {
-    use fancy_regex::{Error, RuntimeError::BacktrackLimitExceeded};
-    matches!(r, Err(Error::RuntimeError(BacktrackLimitExceeded)))
+    use fancy_regex::{
+        Error,
+        RuntimeError::{BacktrackLimitExceeded, StackOverflow},
+    };
+    matches!(
+        r,
+        Err(Error::RuntimeError(BacktrackLimitExceeded | StackOverflow))
+    )
 }
 
 /// One attempt of the backtracking engine: at `pos` alone, or at it and later.
@@ -441,7 +447,7 @@ struct Fold {
     flags: Flags,
     limit: usize,
     own: bool,
-    /// A character of [`SEVERAL`] stands in the pattern.
+    /// A character of [`SEVERAL`] stands in a part of the pattern under `/i`.
     several: bool,
     /// Perl reads the pattern by Unicode's rules whatever the string holds (`/u`).
     u: bool,
@@ -449,10 +455,10 @@ struct Fold {
 
 impl Fold {
     /// Of a pattern a part of which is under `/i`.
-    fn of(cps: Vec<u64>, flags: Flags, limit: usize, u: bool) -> Fold {
+    fn of(cps: Vec<u64>, flags: Flags, limit: usize, several: bool, u: bool) -> Fold {
         Fold {
             own: cps.iter().any(|&c| multi(c).is_some()),
-            several: cps.iter().any(|&c| folds_to_several(c)),
+            several,
             cps,
             flags,
             limit,
@@ -623,9 +629,15 @@ impl Rx {
             ascii,
             uni,
             folded: OnceLock::new(),
-            fold: t
-                .any_i
-                .then(|| Fold::of(cps, flags, limit, t.force_uni || src.utf8 && !wide)),
+            fold: t.any_i.then(|| {
+                Fold::of(
+                    cps,
+                    flags,
+                    limit,
+                    t.several,
+                    t.force_uni || src.utf8 && !wide,
+                )
+            }),
             groups: t.groups,
             kind,
             deadline: None,
@@ -1197,8 +1209,9 @@ struct Tr {
     pre: Option<String>,
     hard: bool,
     force_uni: bool,
-    /// Something stands under `/i`.
+    /// Something stands under `/i`, and a character of [`SEVERAL`] does.
     any_i: bool,
+    several: bool,
     groups: usize,
     /// A literal above FF ([`qr_text`]'s `u`).
     wide: bool,
@@ -1275,8 +1288,9 @@ struct P<'a> {
     folds: Option<usize>,
     /// The pattern is Perl's `/u` ([`Fold::u`]).
     u: bool,
-    /// Something was read under `/i`.
+    /// Something was read under `/i`, and a character of [`SEVERAL`].
     any_i: bool,
+    several: bool,
     /// Where the word ends that the branch at the cursor starts with, when Perl puts it into one table
     /// with the next branch's ([`P::words`]).
     word: usize,
@@ -1445,6 +1459,7 @@ fn translated(
         folds,
         u,
         any_i: false,
+        several: false,
         word: 0,
     };
     let mut fl = flags;
@@ -1462,6 +1477,7 @@ fn translated(
         hard: p.hard,
         force_uni: p.force_uni,
         any_i: p.any_i,
+        several: p.several,
         groups: p.groups,
         wide: p.wide,
         run_on: p.run_on,
@@ -1632,17 +1648,24 @@ impl P<'_> {
             let outer = self.amb_i;
             self.amb_i = run_i;
             self.any_i |= run_i;
+            let from = self.i;
             let fold = if fl.i && self.folds.is_some() {
                 self.fold_run(fl.x)
             } else {
                 Ok(None)
             };
-            let atom = if !matches!(fold, Ok(None)) {
-                fold
-            } else if self.eat('(') {
+            let open = matches!(fold, Ok(None)) && self.eat('(');
+            let atom = if open {
                 self.paren(fl)
             } else {
-                self.atom(fl)
+                let a = match fold {
+                    Ok(None) => self.atom(fl),
+                    f => f,
+                };
+                // (what stands in a group is read under its own /i)
+                let own = self.c.get(from..self.i).unwrap_or_default();
+                self.several |= run_i && own.iter().any(|c| folds_to_several(*c));
+                a
             };
             self.amb_i = outer;
             if let Some(piece) = atom? {

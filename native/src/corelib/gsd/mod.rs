@@ -322,6 +322,11 @@ impl Caps<'_> {
         self.get(i).unwrap_or_else(|| slice(self.s, 0, 0))
     }
 
+    /// The body of [`quoted`], whose groups begin at `i`.
+    pub fn body(&self, i: usize) -> Option<PStr> {
+        (i..i + 3).find_map(|k| self.get(k))
+    }
+
     /// Where the whole match ends.
     pub fn end(&self) -> usize {
         self.g[0].map_or(0, |(_, e)| e)
@@ -619,6 +624,8 @@ const ARGS_MAX: usize = 100;
 const WS: &str = "[A-Za-z0-9][A-Za-z0-9._-]{0,63}";
 /// A GSD phase number (3, 03, 2.1, 12A).
 const PH: &str = r"[0-9]+[A-Za-z]?(?:\.[0-9]+)*";
+/// An absolute folder in an argument.
+const FOLDER: &str = r#"/[^'"\s;&|]+"#;
 const PAUSE_FILE: &str = r"(?:HANDOFF\.json|\.continue-here)";
 
 /// A plugin's name, its first `/` and `gsd:` read as Claude Code's command names are.
@@ -745,22 +752,30 @@ fn keep(a: &Val) -> (PStr, bool) {
     (PStr::bytes(&kept.join(&b' ')), more)
 }
 
+/// `(['"]?)(BODY)\1` without the backreference, which the engines can only go back for: the body in the one quote,
+/// in the other, or in none. Three groups where Perl has two ([`Caps::body`]). The body begins with no quote.
+fn quoted(body: &str) -> String {
+    format!(r#"(?:'({body})'|"({body})"|({body}))"#)
+}
+
 /// The last phase a bounded gsd-autonomous run names (`--only N`, `--to N`).
 fn last_phase(a: &Val) -> Option<PStr> {
     let re = rx!(format!(
-        r#"(?:\A|\s)--(only|to)(?:\s+|=)(['"]?)({PH})\2(?![A-Za-z0-9._-])"#
+        r"(?:\A|\s)--(only|to)(?:\s+|=){}(?![A-Za-z0-9._-])",
+        quoted(PH)
     ));
-    caps(re, &a.plain()?)?.get(3)
+    caps(re, &a.plain()?)?.body(2)
 }
 
 /// The workstream an invocation's arguments name.
 fn ws_from_args(name: &PStr, a: &Val) -> Option<PStr> {
     let a = a.plain()?;
     let re = rx!(format!(
-        r#"(?:\A|\s)--ws(?:\s+|=)(['"]?)({WS})\1(?![A-Za-z0-9._-])"#
+        r"(?:\A|\s)--ws(?:\s+|=){}(?![A-Za-z0-9._-])",
+        quoted(WS)
     ));
     if let Some(c) = caps(re, &a) {
-        return c.get(2);
+        return c.body(1);
     }
     if !util::is(name, "gsd-workstreams") {
         return None;
@@ -770,8 +785,11 @@ fn ws_from_args(name: &PStr, a: &Val) -> Option<PStr> {
 
 /// The GSD root an invocation names: `--cwd`, `--repo` or `--project-dir` with an absolute path.
 fn root_from_args(a: &Val) -> Option<PStr> {
-    let re = rx!(r#"(?:\A|\s)--(cwd|repo|project-dir)(?:\s+|=)(['"]?)(\/[^'"\s;&|]+)\2"#);
-    caps(re, &a.plain()?)?.get(3)
+    let re = rx!(format!(
+        r"(?:\A|\s)--(cwd|repo|project-dir)(?:\s+|=){}",
+        quoted(FOLDER)
+    ));
+    caps(re, &a.plain()?)?.body(2)
 }
 
 fn is_gsd_cmd(name: &PStr, a: &Val) -> bool {
@@ -857,7 +875,8 @@ impl BashCall {
 /// double-quoted one keeps its `$(..)` substitutions.
 fn unquote(c: &PStr) -> PStr {
     let re = rx!(r#"("(?:[^"\\]|\\.)*"|'[^']*')"#, "s");
-    let tool = rx!(r#"\A(["'])[^"'\n|;&]*/gsd-tools(?:\.cjs)?\1\z"#);
+    let name = r#"[^"'\n|;&]*/gsd-tools(?:\.cjs)?"#;
+    let tool = rx!(format!(r#"\A(?:"{name}"|'{name}')\z"#));
     let one = |m: &Caps| {
         let q = m.text(1);
         if hit(tool, &q) {
@@ -929,15 +948,16 @@ fn bash_call(verb: PStr, rest: &PStr) -> Option<BashCall> {
         (at > from && n > 0 && ends(at + n)).then(|| slice(rest, at, at + n))
     });
     let ws = rx!(format!(
-        r#"(?:\A|\s)--ws(?:[ \t]+|=)(['"]?)({WS})\1(?![A-Za-z0-9._-])"#
+        r"(?:\A|\s)--ws(?:[ \t]+|=){}(?![A-Za-z0-9._-])",
+        quoted(WS)
     ));
-    let cwd = rx!(r#"(?:\A|\s)--cwd(?:[ \t]+|=)(['"]?)(\/[^'"\s;&|]+)\1"#);
+    let cwd = rx!(format!(r"(?:\A|\s)--cwd(?:[ \t]+|=){}", quoted(FOLDER)));
     Some(BashCall {
         verb,
         sub,
         n,
-        ws: caps(ws, rest).and_then(|c| c.get(2)),
-        cwd: caps(cwd, rest).and_then(|c| c.get(2)),
+        ws: caps(ws, rest).and_then(|c| c.body(1)),
+        cwd: caps(cwd, rest).and_then(|c| c.body(1)),
     })
 }
 
@@ -967,7 +987,7 @@ fn self_pause(c: &Val, dw: &Val) -> bool {
     });
     // quoted text blanked but a span that is only a path
     let quoted = rx!(r#"("(?:[^"\\]|\\.)*"|'[^']*')"#, "s");
-    let path = rx!(r#"\A(["'])[^\s"'|;&<>`]*\1\z"#);
+    let path = rx!(r#"\A(?:"[^\s"'|;&<>`]*"|'[^\s"'|;&<>`]*')\z"#);
     let (u, _) = replace(quoted, &u, false, |m| {
         let q = m.text(1);
         if hit(path, &q) { q } else { PStr::ascii("Q") }

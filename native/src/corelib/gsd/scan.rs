@@ -534,8 +534,8 @@ impl Scan {
             return;
         };
         for r in runs {
-            let n = rx!(format!(r#"\A[ \t]+(['"]?)({PH})\1(?=[\s;&|)]|\z)"#));
-            match caps(n, &r.text(1)).and_then(|m| m.get(2)) {
+            let n = rx!(format!(r"\A[ \t]+{}(?=[\s;&|)]|\z)", quoted(PH)));
+            match caps(n, &r.text(1)).and_then(|m| m.body(1)) {
                 None => return self.kill("a phase it cannot read was marked complete", ts, ""),
                 Some(n) if same_phase(&last, &n) => return self.last_phase_done(&last, ts),
                 Some(_) => {}

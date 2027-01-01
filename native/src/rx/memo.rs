@@ -30,12 +30,15 @@ const MAX_OPS: usize = 1 << 20;
 /// The most choices times positions that are remembered (one bit each).
 const MAX_SEEN: usize = 1 << 31;
 /// The most steps of one search ([`Work`]), over all its starts, and as many more for each byte of the text as
-/// [`STEPS_A_BYTE`] says: at 10 to 17 ns for each, less than two seconds for a text of some 100 KB, and several
-/// times that where most of them are taken inside a lookaround or an atomic group, whose memory is a set.
+/// [`STEPS_A_BYTE`] says: at 10 to 17 ns for each
+/// (one inside a lookaround or an atomic group costs more, and counts as [`IN_BODY`]), some two seconds of
+/// processor time for a text of some 100 KB.
 pub const STEPS: usize = 100_000_000;
 pub const STEPS_A_BYTE: usize = 64;
 /// What an answer that is kept counts, in steps, so that [`STEPS`] bounds the memory too.
 const KEPT: usize = 16;
+/// What a step inside a body counts: its memory is a set, not a bit.
+const IN_BODY: usize = 4;
 const NONE: usize = usize::MAX;
 
 /// One character.
@@ -436,6 +439,7 @@ impl<'a> Search<'a> {
     ) -> Result<Option<usize>, &'static str> {
         let m = self.m;
         let mut back = vec![Back::To(pc, i)];
+        let cost = if own.is_some() { IN_BODY } else { 1 };
         while let Some(b) = back.pop() {
             let (mut pc, mut i) = match b {
                 Back::To(pc, i) => (pc, i),
@@ -445,7 +449,7 @@ impl<'a> Search<'a> {
                 }
             };
             loop {
-                if self.work.take(1).is_none() {
+                if self.work.take(cost).is_none() {
                     return Err("the match takes too many steps");
                 }
                 self.look_up -= 1;
