@@ -869,6 +869,12 @@ class Replay(unittest.TestCase):
         self.assertEqual(got, b'{"host":"h","impl":"native-win","pid":1}')
         self.assertEqual((os.stat(p).st_mtime, info[p]["raw256"]), (1000, self.hr.callrec.sha256(got)))
         self.assertEqual(ro.drop_impl(got), b'{"host":"h","pid":1}')
+        # the scanned transcript's device in gsd-scan.json, both ways; no other number
+        b = b'{"dev":66305,"ino":7,"n":66305,"devs":66305,"x":{"dev": 663051}}'
+        there = ro.swap_dev(b, 66305, 18)
+        self.assertEqual(there, b'{"dev":18,"ino":7,"n":66305,"devs":66305,"x":{"dev": 663051}}')
+        self.assertEqual(ro.swap_dev(there, 18, 66305), b)
+        self.assertEqual(ro.recorded_dev({"pre": [{"dev": 5}, {"dev": 5}, {"dev": 6}, {}]}), 5)
 
     def test_a_cmd_reference_gets_no_plugin_root(self):
         # --helper cmd=X --reference cmd=X: this replay is the stock reference (the launcher run

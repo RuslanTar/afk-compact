@@ -1421,6 +1421,21 @@ def drop_impl(b):
     return b.replace(IMPL + b",", b"").replace(b"," + IMPL, b"") if IMPL in b else b
 
 
+def swap_dev(b, old, new):
+    """b with a JSON member `dev` that holds the device number old written as new (gsd-scan.json keeps the
+    scanned transcript's)."""
+    return re.sub(rb'("dev"\s*:\s*)%d(?![\d.eE])' % old, lambda m: m.group(1) + b"%d" % new, b) if b'"dev"' in b else b
+
+
+def recorded_dev(rec):
+    """The device number of the recording's files: the one that most entries hold; None when none does."""
+    n = {}
+    for e in (rec.get("pre") or []) + ((rec.get("post") or {}).get("changed") or []):
+        if isinstance(e.get("dev"), int):
+            n[e["dev"]] = n.get(e["dev"], 0) + 1
+    return max(n, key=n.get) if n else None
+
+
 _SERIALS = {}
 
 

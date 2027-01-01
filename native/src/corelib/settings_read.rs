@@ -214,7 +214,12 @@ pub(super) fn coerce(k: &Key, v: &Val) -> Option<Val> {
             flag(yes)
         }
         Kind::Num => decimal(v).map(Val::Num),
-        Kind::Dir | Kind::File => Some(Val::Str(PStr::bytes(&fs::expand_tilde(&text_of(v).b)))),
+        Kind::Dir | Kind::File => {
+            // (Windows: one form, whatever /config wrote)
+            let form = |p: &[u8]| crate::plat::output_form(p, crate::plat::OsKind::HOST);
+            let p = form(&fs::expand_tilde(&form(&text_of(v).b)));
+            Some(Val::Str(PStr::bytes(&p)))
+        }
         Kind::Str => Some(Val::Str(crate::rx::text(&text_of(v)))),
     }
 }
