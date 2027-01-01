@@ -11,8 +11,8 @@
 //! are taken after the last one (start_compact.rs).
 //!
 //! No value, or one that is none: every wait has its own limit alone. Neither clock makes one longer. A
-//! launcher whose start is not known, or cannot be (younger than this process, older than the whole limit),
-//! counts for nothing. Not counted: a shell of Claude Code's that starts the launcher and stays.
+//! launcher whose start is not known, or cannot be (younger than this process, older than Claude Code lets any
+//! hook of the event get), counts for nothing. Not counted: a shell of Claude Code's that starts the launcher and stays.
 //! The root checks are not held to it (git.rs `Whole`): one cut short refuses its root, and the hook would
 //! write nothing.
 
@@ -27,6 +27,10 @@ use std::sync::OnceLock;
 /// Kept for the end: 0.3 s for a child that ignores TERM (proc::run's REAP_WAIT_MS), 0.3 s to claim the
 /// text, write and print. test_launcher_cases' ProbeTimes holds it to the other numbers.
 const KEEP_MS: i64 = 600;
+
+/// Claude Code ends a hook this much after its whole limit here ([`hook_deadline`] is the timeout in hooks.json
+/// less that): a launcher of an age between the two is the right one, with no time left.
+const ENDED_MS: i64 = 300;
 
 /// When the optional waits end, in `clock_ms` time.
 static END: OnceLock<Option<i64>> = OnceLock::new();
@@ -79,7 +83,7 @@ fn end(
     let age = age.filter(|a| (0..=limit).contains(a)).unwrap_or(0);
     let age = age.max(ran);
     let own = limit - age;
-    let whole = launcher.filter(|(a, whole)| (age..=*whole).contains(a));
+    let whole = launcher.filter(|(a, whole)| (age..=*whole + ENDED_MS).contains(a));
     let left = whole.map_or(own, |(a, whole)| own.min(whole - a));
     Some(now + left - KEEP_MS)
 }
