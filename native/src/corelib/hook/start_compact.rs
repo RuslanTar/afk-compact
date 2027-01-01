@@ -11,9 +11,10 @@ use crate::corelib::resumeblock::{Claim, Sent, claim, claim_sent};
 use crate::corelib::summary_form::native_form;
 use crate::corelib::{nonce, util};
 use crate::jsonc::{self, PStr, Val};
-use crate::lock::write_excl;
+use crate::lock::{Os, open_rw, os_lock, write_excl};
 use crate::plat::fs::{self, Died};
 use crate::timefmt::{self, clock_ms};
+use std::fs::File;
 
 /// $SESSION_COMPACT_MS: the block is measured within this from the hook's start, and within what the
 /// launcher leaves (limit.rs).
@@ -35,9 +36,25 @@ fn says(r: &Val, key: &str, word: &str) -> bool {
     text_at(r, key).is_some_and(|t| util::is(&t, word))
 }
 
-/// The session's records and the one-time marks of the starts that took one.
+/// The one-time marks of the starts that took a record (`ss-seen/<nonce>`), and what a start holds while it
+/// measures for one: the OS's lock on `ss-seen/<nonce>.begun`, which goes with the process however it ends.
+/// Perl takes the mark first, so a second start never looks at the record of one that waits; here it is the
+/// lock that tells it. The file goes with its start's [`Turn`]: one that nobody holds is of a start that was
+/// ended.
 struct Seen {
     dir: Vec<u8>,
+}
+
+/// A start's hold on a record. No file: this file system has no such lock, and the mark alone decides.
+struct Turn(Option<(File, Vec<u8>)>);
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        // before the lock goes: nobody then finds the file of a start that was not ended
+        if let Some((_, path)) = &self.0 {
+            let _ = std::fs::remove_file(fs::path(path));
+        }
+    }
 }
 
 impl Seen {
@@ -51,6 +68,50 @@ impl Seen {
 
     fn take(&self, nonce: &[u8]) -> Result<bool, Died> {
         write_excl(&self.path(nonce), b"", 0o600)
+    }
+
+    fn begun(&self, nonce: &[u8]) -> Vec<u8> {
+        util::join(&[&self.path(nonce), b".begun"])
+    }
+
+    /// Another start has the record: it took the mark, or it measures for it now. One that was ended has left
+    /// it to the next start, but for no longer than a start waits for its record, and not when a compaction
+    /// has written one since: that start is the later compaction's.
+    fn gone(&self, r: &Dated, all: &[Dated], now: f64) -> bool {
+        let nonce = nonce_of(&r.rec);
+        if self.has(&nonce) {
+            return true;
+        }
+        let Ok(f) = File::open(fs::path(&self.begun(&nonce))) else {
+            return false;
+        };
+        match os_lock(&f, false) {
+            Os::Busy => true,
+            Os::Unsupported => false,
+            Os::Locked => {
+                let newest = all.last().is_some_and(|l| std::ptr::eq(l, r));
+                self.has(&nonce) || !newest || r.epoch < now - WINDOW_S
+            }
+        }
+    }
+
+    /// Holds the record while this start measures for it; None: another start does, or has its mark by now.
+    fn begin(&self, nonce: &[u8]) -> Option<Turn> {
+        let path = self.begun(nonce);
+        let _ = fs::mkdir_p(&fs::dirname(&path));
+        let Ok(f) = open_rw(&path) else {
+            return Some(Turn(None));
+        };
+        match os_lock(&f, false) {
+            Os::Busy => return None,
+            Os::Unsupported => {
+                let _ = std::fs::remove_file(fs::path(&path));
+                return Some(Turn(None));
+            }
+            Os::Locked => {}
+        }
+        let turn = Turn(Some((f, path)));
+        (!self.has(nonce)).then_some(turn)
     }
 }
 
@@ -108,7 +169,7 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
     let recent = |r: &&Dated| !is_precompute(&r.rec) && r.epoch >= now - WINDOW_S;
     let recent: Vec<&Dated> = all.iter().filter(recent).collect();
     let open = recent.iter().rev();
-    let open: Vec<&&Dated> = open.filter(|r| !seen.has(&nonce_of(&r.rec))).collect();
+    let open: Vec<&&Dated> = open.filter(|r| !seen.gone(r, &all, now)).collect();
     let mut made = None;
     if let Some(first) = open.first() {
         if open.len() > 1 {
@@ -161,75 +222,87 @@ pub fn session_compact(c: &mut Call) -> Result<Option<PStr>, Died> {
     Ok(Some(start_json(block)))
 }
 
-/// hook.pl _native_start. None: not such a compaction; Some(None): nothing to print.
+/// hook.pl _native_start. None: not such a compaction; Some(None): nothing to print. A record that another
+/// start has by the time its mark is due is that one's, and the look begins again without it, as in Perl,
+/// whose second start comes after the mark.
 fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<Option<Option<PStr>>, Died> {
     let sid = c.rc.sid().unwrap_or(b"").to_vec();
     let now = timefmt::now();
     // a subagent's record older than a start waits for is not this start's either
-    let done: Vec<Vec<u8>> = (all.iter())
-        .filter(|r| seen.has(&nonce_of(&r.rec)) || (has_agent(&r.rec) && r.epoch < now - WINDOW_S))
+    let mut done: Vec<Vec<u8>> = (all.iter())
+        .filter(|r| seen.gone(r, all, now) || (has_agent(&r.rec) && r.epoch < now - WINDOW_S))
         .map(|r| nonce_of(&r.rec))
         .collect();
     let who = actor::who(&c.payload);
-    let o = open_record(
-        all,
-        who.as_ref(),
-        |n| done.iter().any(|d| d == n),
-        |_| false,
-        true,
-    );
-    let rec = o.rec.map(|r| &r.rec);
     let young = all.iter().any(|r| r.epoch >= now - WINDOW_S);
-    if rec.is_none() && !(native_form(&c.rc.settings) && !young) {
-        return Ok(None);
-    }
-    let nonce = match rec {
-        Some(r) => nonce_of(r),
-        None => nonce::draw(Some(&sid), c.rc.watch())?.into_bytes(),
-    };
-    // the record's mark; false: another start has it
-    let take = || rec.map_or(Ok(true), |_| seen.take(&nonce));
-    if rec.is_some() {
-        c.rc.note_dispatch(rec);
-    }
-    let pre = rec.is_some_and(is_precompute);
-    // a subagent gets no block; nor does a start that may be one's
-    let others = who.is_some()
-        || rec.is_some_and(has_agent)
-        || (pre && !o.sure)
-        || rec.is_some_and(|r| !pre && !says(r, "resume_pref", "sessionstart"));
-    if others {
-        take()?;
-        return Ok(Some(None));
-    }
-    let classic = rec.is_none_or(|r| says(r, "channel", "classic"));
-    let auto = says(rec.unwrap_or(&c.payload), "trigger", "auto");
-    let mid = rec.is_some_and(|r| util::truthy(r.get("midturn"))) || (classic && auto);
-    let transcript = util::plain_at(&c.payload, "transcript_path");
-    let transcript = transcript.as_ref().map(|t| t.b.as_slice());
-    let cwd = util::plain_at(&c.payload, "cwd");
-    let cwd = cwd.as_ref().map(|c| c.b.as_slice());
-    let ms = left(c);
-    let measured = measure::facts(&mut c.rc, cwd, Some(&nonce), transcript, ms)?;
-    let block = resume_build::facts(&c.rc, &measured, mid);
-    // after the last wait, as in session_compact
-    if !take()? {
-        return Ok(Some(None));
-    }
-    if block.b.is_empty() {
-        // the mod's after-step may still have something to say
-        if classic || pre {
-            claim(&mut c.rc, &nonce, b"none")?;
+    loop {
+        let o = open_record(
+            all,
+            who.as_ref(),
+            |n| done.iter().any(|d| d == n),
+            |_| false,
+            true,
+        );
+        let rec = o.rec.map(|r| &r.rec);
+        if rec.is_none() && !(native_form(&c.rc.settings) && !young) {
+            return Ok(None);
         }
-        return Ok(Some(None));
+        let nonce = match rec {
+            Some(r) => nonce_of(r),
+            None => nonce::draw(Some(&sid), c.rc.watch())?.into_bytes(),
+        };
+        // held until this start has the record's mark, or its end
+        let Some(_turn) = rec.map_or(Some(Turn(None)), |_| seen.begin(&nonce)) else {
+            done.push(nonce);
+            continue;
+        };
+        // the record's mark; false: another start has it
+        let take = || rec.map_or(Ok(true), |_| seen.take(&nonce));
+        if rec.is_some() {
+            c.rc.note_dispatch(rec);
+        }
+        let pre = rec.is_some_and(is_precompute);
+        // a subagent gets no block; nor does a start that may be one's
+        let others = who.is_some()
+            || rec.is_some_and(has_agent)
+            || (pre && !o.sure)
+            || rec.is_some_and(|r| !pre && !says(r, "resume_pref", "sessionstart"));
+        let classic = rec.is_none_or(|r| says(r, "channel", "classic"));
+        let mut block = PStr::ascii("");
+        if !others {
+            let auto = says(rec.unwrap_or(&c.payload), "trigger", "auto");
+            let mid = rec.is_some_and(|r| util::truthy(r.get("midturn"))) || (classic && auto);
+            let transcript = util::plain_at(&c.payload, "transcript_path");
+            let transcript = transcript.as_ref().map(|t| t.b.as_slice());
+            let cwd = util::plain_at(&c.payload, "cwd");
+            let cwd = cwd.as_ref().map(|c| c.b.as_slice());
+            let ms = left(c);
+            let measured = measure::facts(&mut c.rc, cwd, Some(&nonce), transcript, ms)?;
+            block = resume_build::facts(&c.rc, &measured, mid);
+        }
+        // after the last wait, as in session_compact
+        if !take()? {
+            done.push(nonce);
+            continue;
+        }
+        if others {
+            return Ok(Some(None));
+        }
+        if block.b.is_empty() {
+            // the mod's after-step may still have something to say
+            if classic || pre {
+                claim(&mut c.rc, &nonce, b"none")?;
+            }
+            return Ok(Some(None));
+        }
+        let sent = Sent {
+            bytes: Some(util::length(&block)),
+            ..Sent::default()
+        };
+        if claim_sent(&mut c.rc, &nonce, b"sessionstart", sent)? != Claim::Claimed {
+            return Ok(Some(None));
+        }
+        measure::shown(&c.rc, &block);
+        return Ok(Some(Some(block)));
     }
-    let sent = Sent {
-        bytes: Some(util::length(&block)),
-        ..Sent::default()
-    };
-    if claim_sent(&mut c.rc, &nonce, b"sessionstart", sent)? != Claim::Claimed {
-        return Ok(Some(None));
-    }
-    measure::shown(&c.rc, &block);
-    Ok(Some(Some(block)))
 }
