@@ -480,7 +480,7 @@ impl Run<'_> {
                 &mut |text| match g
                     .as_ref()
                     .map_err(Clone::clone)
-                    .and_then(|g| detect::scan(g, text, false))
+                    .and_then(|g| detect::scan(g, text, true))
                 {
                     Ok(s) => Summary {
                         nonce: s.nonce.as_deref().map_or(Val::Null, jsonc::s),
@@ -657,6 +657,7 @@ impl Run<'_> {
     }
 
     /// `$scan_of`: a stub's scan, else its text's in the form its meta or its dispatch record names.
+    /// A marker without its s= field counts, as in the summary's own hook.
     fn scan_of(&mut self, rc: &RunCtx, f: &[u8], text: &[u8]) -> Result<Scan, Stop> {
         if let Some(s) = copies::stub_scan(text) {
             return Ok(s);
@@ -674,7 +675,7 @@ impl Run<'_> {
         Ok(if native {
             detect::scan_native(&g, &text)?
         } else {
-            detect::scan(&g, &text, false)?
+            detect::scan(&g, &text, true)?
         })
     }
 
