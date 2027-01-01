@@ -335,6 +335,8 @@ def l_settings_own(ctx):
     h = Home(ctx, "settings-own")
     own = {"HOME": None, "USERPROFILE": isolate.account_home()} if WINDOWS else {"HOME": isolate.account_home()}
     p, key = os.path.join(d, "settings.json"), ctx.name + "@own-home"
+    # a copy from a marketplace's cache, told by its path (corelib::settings_source load_source)
+    own["CLAUDE_PLUGIN_ROOT"] = fwd(os.path.join(h.base, "plugins", "cache", "own-home", ctx.name, "0.0.0"))
     eol = b"\r\n"
     data = eol.join([b"{", b'  "model": "opus",', b'  "pluginConfigs": {', b'    "' + key.encode() + b'": {',
                      b'      "options": {', b'        "relaunch_allow": "lab-only"', b"      }", b"    }", b"  }", b"}", b""])
@@ -344,7 +346,7 @@ def l_settings_own(ctx):
             f.write(data)
         seen = answered(h.call(["settings", "show", "--json"], **own), 0, r"\A\s*[\[{]", "settings show")
         want("lab-only" in seen, "the consent key's own value does not count: {!r}".format(seen[:600]))
-        foreign = answered(h.call(["settings", "show", "--json"]), 0, r"\A\s*[\[{]", "settings show, another HOME")
+        foreign = answered(h.call(["settings", "show", "--json"], CLAUDE_PLUGIN_ROOT=own["CLAUDE_PLUGIN_ROOT"]), 0, r"\A\s*[\[{]", "settings show, another HOME")
         want("lab-only" not in foreign, "another HOME sees the account's consent key")
         args = ["settings", "set", "warn_ui=false", "--apply"]
         got = h.call(args, **own)
@@ -784,8 +786,8 @@ def l_protect(ctx):
 
 def l_prune(ctx):
     """GATE: prune deletes old evidence and nothing that a newer handoff names, however it spells it."""
-    h = Home(ctx, "An Na \u00fc")
-    b = os.path.join(h.root, "repo", "topic")
+    h = Home(ctx, "An Na")
+    b = os.path.join(h.root, "r\u00e9po", "topic \u00fc")
     ev = os.path.join(b, "evidence", "2026-01-01_old")
     old = time.time() - 80 * 86400
 
