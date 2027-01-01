@@ -66,9 +66,9 @@ fn give(c: &mut Call, nonce: &[u8], block: &PStr, sent: Sent) -> Result<(), Died
     if claim_file(&c.rc, nonce, CHANNEL)? != Claim::Claimed {
         return Ok(());
     }
+    claim_row(&mut c.rc, nonce, CHANNEL, sent);
     exit::out(&start_json(block.clone()).b);
     exit::flush_out();
-    claim_row(&mut c.rc, nonce, CHANNEL, sent);
     measure::shown(&c.rc, block);
     Ok(())
 }
