@@ -534,7 +534,7 @@ fn begin_with_a_queue_a_turn_and_gsd() {
         ("/gsd-autonomous", true),
     ] {
         // (`check` runs a case in the folder of its place)
-        let c = transcript(cases.len(), cmd);
+        let c = transcript(cases.len() + 1, cmd);
         cases.push(if planned {
             c.file("cwd/.planning/STATE.md", state)
         } else {

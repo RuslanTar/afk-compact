@@ -447,6 +447,7 @@ sub run {
     }
     if (@manifest) {
         skills::util::mkdir_p($edir);
+        skills::util::write_excl("$edir/more.txt", "", 0600);
         my $m = join("\t", skills::store::manifest_cols()) . "\n" . join('', map { skills::store::manifest_line($_) } @manifest);
         skills::util::write_excl("$edir/MANIFEST.tsv", $m, 0600) or die "exists: $edir/MANIFEST.tsv\n";
     }
