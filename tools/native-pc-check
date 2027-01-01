@@ -118,7 +118,10 @@ class Home:
     def __init__(self, ctx, name):
         self.ctx, self.base, self.via = ctx, os.path.join(ctx.tmp, name), None
         os.makedirs(self.base)
-        self.env = isolate.env(os.path.join(self.base, "iso"))
+        # a temp folder of its own: with none named, Windows takes the home folder, and Git Bash's /tmp follows it
+        tmp = os.path.join(self.base, "tmp")
+        os.makedirs(tmp)
+        self.env = isolate.env(os.path.join(self.base, "iso"), TEMP=tmp, TMP=tmp, TMPDIR=fwd(tmp))
         for k in ("STORE_TEST_MODE", "CLAUDE_PID", "WT_SESSION", "TZ"):
             self.env.pop(k, None)
         self.env["STORE_PLUGIN_ROOT"] = self.env["CLAUDE_PLUGIN_ROOT"] = fwd(os.path.join(REPO, "plugin"))
@@ -563,10 +566,19 @@ def each_difference(a, b):
 
 
 def l_twin(ctx):
-    """The same calls through both helpers, each in a home of its own: exit, stdout, stderr and rows."""
+    """The same calls through both helpers, each in a home of its own: exit, stdout, stderr and rows. This process
+    stands for Claude Code, which names itself in CLAUDE_PID."""
     ctx.need_bash()
     hs = {s: Home(ctx, "tw-" + s[0]) for s in ("native", "perl")}
+    for h in hs.values():
+        h.env["CLAUDE_PID"] = str(os.getpid())
     diffs, n = [], 0
+    if WINDOWS:
+        # where Git Bash's user database takes the account's home from: what settings_read compares HOME with
+        conf = os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(ctx.bash))), "etc", "nsswitch.conf")
+        if os.path.isfile(conf):
+            with open(conf, encoding="utf-8", errors="replace") as f:
+                ctx.fact("Git Bash's " + "; ".join(" ".join(x.split()) for x in f if x.startswith("db_home")))
 
     def both(label, f):
         got = {s: f(hs[s], s) for s in hs}
@@ -982,8 +994,9 @@ def l_hand_over(ctx):
             f.write("---\nkind: handoff\ndate: 2026-0{0}-0{0}T10:00:00Z\n---\n# {1}\n".format(day, n))
     told = os.path.join(b, "2026-01-01_10-00-00_22222222_told.md")
     only_perl = {"CLAUDE_PLUGIN_OPTION_TICKET_PATTERN": r"\b[A-Z]+-\d+\b"}
+    # (Git Bash hands a Windows program C:/x for /c/x, so that form is asked only of the call that goes on to Perl)
     for q in [fwd(told)] + ([told.replace("/", "\\"), msys(told)] if WINDOWS else []):
-        for more in ({}, only_perl):
+        for more in ({}, only_perl) if q != msys(told) or not WINDOWS else (only_perl,):
             out = answered(h.call(["locate", "--sid", A, "--arg", q], **more), 0, r"_told\.md", "locate --arg {} {}".format(q, sorted(more)))
             want("not found" not in out and "_newest.md" not in out.splitlines()[0], "locate --arg {} offers another: {!r}".format(q, out[:300]))
     if WINDOWS:
