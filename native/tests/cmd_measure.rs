@@ -234,7 +234,44 @@ fn a_copys_approvals_match_perl() {
         .options(r#""protected_branches":"main;release/*""#);
     s.name = "protected branches";
     l.push(s);
+    // a successor's claim: only what was typed after it counts, and a minute whose second digit is of another
+    // script is its first digit
+    for (name, at) in [
+        ("claimed before", "2026-10-26T10:01:00Z"),
+        ("claimed after", "2026-10-26T10:9\u{661}:00Z"),
+    ] {
+        let mut s = all(name, &["--copy", "$W/x/copy.md"]);
+        s.files.retain(|(p, _)| *p != "x/t.jsonl");
+        let said = typed("push feature/x to origin now please");
+        s.files.push(("x/t.jsonl", said.into_bytes()));
+        let line = "- U-1: approval \"push feature/x to origin\" \u{2014} action git push origin feature/x \u{b7} targets branch feature/x @ 1a2b3c4 \u{b7} once \u{b7} not yet used";
+        s.files.push(("x/copy.md", copy(line)));
+        s.files.push((
+            "w/root/.sessions/by-pid/4194000-1072915200.live-0b5e7a10.json",
+            format!(
+                "{{\"pid\":4194000,\"pid_lstart\":\"Thu Jan 1 00:00:00 2004\",\"session_id\":\"{SID}\",\"source\":\"startup\",\"ts\":\"2026-10-26T12:50:00.000+03:00\"}}"
+            )
+            .into_bytes(),
+        ));
+        s.files.push((
+            "w/root/.sessions/successors/0b5e7a10-1111-4222-8333-444455556666.json",
+            format!("{{\"session_id\":\"77777777-1111-4222-8333-444455556666\",\"ts\":\"{at}\"}}")
+                .into_bytes(),
+        ));
+        l.push(s);
+    }
     let out = w.same(&l);
+    let n = out.len();
+    assert!(
+        out[n - 2].contains("Approvals (checked): U-1"),
+        "{}",
+        out[n - 2]
+    );
+    assert!(
+        out[n - 1].contains("Approvals (checked): none"),
+        "{}",
+        out[n - 1]
+    );
     assert!(out[0].contains("Approvals (checked"), "{}", out[0]);
     assert!(out[5].contains("not checked (copy pending)"), "{}", out[5]);
     assert!(

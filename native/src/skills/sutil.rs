@@ -7,6 +7,7 @@
 //!
 //! Elsewhere: trace, os_word: corelib/util.rs; trim: `util::trim`.
 
+use super::perl::S;
 use crate::corelib::util;
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
@@ -231,66 +232,32 @@ pub fn utc_offset(e: i64) -> i64 {
 }
 
 /// skills::util::iso_to_epoch: `2026-10-21T14:05[:12[.345]]`, then white space and a zone or none (local
-/// time). ASCII digits only.
+/// time). A digit of another script is one, and counts as Perl numbers a text: not at all.
 pub fn iso_to_epoch(iso: &PStr) -> Option<i64> {
-    let b = &iso.b[..];
-    let two = |i: usize| -> Option<i64> {
-        let p = b.get(i..i + 2)?;
-        p.iter()
-            .all(u8::is_ascii_digit)
-            .then(|| i64::from(p[0] - b'0') * 10 + i64::from(p[1] - b'0'))
+    let iso = S(iso.clone());
+    let c = iso.cap(
+        r"\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?\s*(Z|[+-]\d\d:?\d\d)?\z",
+        "",
+    )?;
+    let n = |t: S| crate::lock::perl_numify(&t.0.b) as i64;
+    let at = |k: usize| n(c.s(k));
+    let e = timegm(at(6), at(5), at(4), at(3), at(2) - 1, at(1));
+    let Some(zone) = c.o(7) else {
+        return Some(e - utc_offset(e));
     };
-    let is = |i: usize, c: &[u8]| b.get(i).is_some_and(|x| c.contains(x));
-    let y = two(0)? * 100 + two(2)?;
-    let (mo, d, h, mi) = (two(5)?, two(8)?, two(11)?, two(14)?);
-    if !(is(4, b"-") && is(7, b"-") && is(10, b"T ") && is(13, b":")) {
-        return None;
-    }
-    let (mut at, mut s) = (16, 0);
-    if is(at, b":") {
-        s = two(at + 1)?;
-        at += 3;
-        if is(at, b".") {
-            let n = b[at + 1..]
-                .iter()
-                .take_while(|c| c.is_ascii_digit())
-                .count();
-            if n == 0 {
-                return None;
-            }
-            at += 1 + n;
-        }
-    }
-    let rest = trim_start(&PStr {
-        b: b.get(at..)?.to_vec(),
-        utf8: iso.utf8,
-    });
-    let e = timegm(s, mi, h, d, mo - 1, y);
-    match rest.b.as_slice() {
-        [] => Some(e - utc_offset(e)),
-        b"Z" => Some(e),
-        [sign @ (b'+' | b'-'), r @ ..] => {
-            let r: Vec<u8> = match r {
-                [a, b, b':', c, d] => vec![*a, *b, *c, *d],
-                r => r.to_vec(),
-            };
-            if r.len() != 4 || !r.iter().all(u8::is_ascii_digit) {
-                return None;
-            }
-            let n = |i: usize| i64::from(r[i] - b'0') * 10 + i64::from(r[i + 1] - b'0');
-            let off = n(0) * 3600 + n(2) * 60;
-            Some(if *sign == b'-' { e + off } else { e - off })
-        }
-        _ => None,
-    }
+    let Some(z) = zone.cap(r"([+-])(\d\d):?(\d\d)", "") else {
+        return Some(e);
+    };
+    let off = n(z.s(2)) * 3600 + n(z.s(3)) * 60;
+    Some(if z.s(1) == "-" { e + off } else { e - off })
 }
 
 // ------------------------------------------------------------------ files
 
-/// skills::util::read_file: what opens but cannot be read, a folder too, reads as an empty file.
+/// skills::util::read_file: what opens but cannot be read, a folder too, reads as an empty file; what does not
+/// open is None, never an empty file.
 pub fn read_file(path: &PStr, max: Option<usize>) -> Option<Vec<u8>> {
-    let opens = || std::fs::File::open(fs::path(&path.b)).is_ok();
-    fs::read_file_skills(&path.b, max).or_else(|| opens().then(Vec::new))
+    fs::read_file_skills(&path.b, max)
 }
 
 /// skills::util::read_text: a character cut at `max` is left out.
@@ -596,4 +563,44 @@ pub fn basename(p: &PStr) -> PStr {
 /// skills::util::unset_value.
 pub fn unset_value(v: Option<&PStr>) -> bool {
     crate::args::unset_value(v.map(|p| p.b.as_slice()))
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A file that is away for a moment reads whole or not at all: never as an empty one.
+    #[test]
+    fn a_file_that_comes_and_goes() {
+        let d = crate::testkit::fresh_dir("sutil-away").unwrap();
+        let (f, away) = (d.join("f.md"), d.join("away"));
+        std::fs::write(&f, "text").unwrap();
+        let path = util::text(&fs::os_text(f.as_os_str()));
+        let over = std::sync::atomic::AtomicBool::new(false);
+        let (mut whole, mut none) = (0, 0);
+        std::thread::scope(|t| {
+            t.spawn(|| {
+                while !over.load(std::sync::atomic::Ordering::Relaxed) {
+                    std::fs::rename(&f, &away).unwrap();
+                    std::fs::rename(&away, &f).unwrap();
+                }
+            });
+            for n in 0..60_000 {
+                match read_file(&path, Some([1000, 2][n % 2])) {
+                    None => none += 1,
+                    Some(b) if b == b"text" || b == b"te" => whole += 1,
+                    Some(b) => {
+                        over.store(true, std::sync::atomic::Ordering::Relaxed);
+                        panic!("read {n}: {b:?}");
+                    }
+                }
+            }
+            over.store(true, std::sync::atomic::Ordering::Relaxed);
+        });
+        assert!(whole > 0, "{whole} {none}");
+        // what opens and cannot be read is an empty one, as in Perl
+        let dir = util::text(&fs::os_text(d.as_os_str()));
+        assert_eq!(read_file(&dir, Some(9)), Some(Vec::new()));
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

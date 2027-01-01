@@ -27,7 +27,7 @@ pub struct Base<'a> {
     pub at: usize,
     /// The handoff this session saved after begin.
     pub newer: Option<&'a S>,
-    /// Without a base: the ids begin counted.
+    /// Without a base: the ids begin counted, as the stage has them.
     pub expected: &'a [S],
     /// The newest good summary copy after the base, and where it is.
     pub copy: Option<(&'a S, &'a PStr)>,
@@ -236,11 +236,10 @@ pub(super) fn ledger(
     if !b.expected.is_empty() {
         let have = ledgermerge::ids(a.body, &o);
         let gone = b.expected.iter();
-        let gone: Vec<&S> = gone
-            .filter(|i| !have.iter().any(|h| **i == h.as_str()))
-            .collect();
+        let gone = gone.filter(|i| !have.iter().any(|h| **i == h.as_str()));
+        let gone: Vec<S> = gone.cloned().collect();
         if !gone.is_empty() {
-            out.adv("ledger-missing", join(", ", gone));
+            out.adv("ledger-missing", join(", ", &gone));
         }
     }
     // what the user said between the base and now can stand only in a compaction's saved copy: named, never

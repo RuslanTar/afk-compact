@@ -487,10 +487,23 @@ one, but for heal-check's:
 - A used approval whose line holds a character that folds to several letters is spent even where it says
   standing (`approvals/past.rs`): a later handoff asks again.
 - A ledger line that could not be scanned for secrets is never written: `publish` ends with the scan's error.
+- A draft that gives the id of a spent approval (used, denied or ended) to another one, where publish still saves,
+  files no `ledger.md` the stage does not have. Perl's lint makes that entry of publish's list by asking for it
+  (lint.pm, the free id), so 0.1.29 files an empty
+  `evidence/<stem>/ledger.md` with a MANIFEST.tsv row and prints a warning
+  (`tests/cmd_ledger.rs` `a_ledger_file_that_is_not_there` holds both answers).
+- Perl's own warnings are not on stderr, as for `log`; exit, stdout and files are the same. Seen: two
+  `uninitialized` ones where a mark of the previous handoff names its successor in lower case
+  (`Superseded: U-1 by u-2`) and the draft leaves it out or corrects it; a handoff whose date has the month 13, or a
+  digit of another script in a field that is counted; a stage's `ledger.md` or `inflight.md` that cannot be read.
+- `begin` and `publish` with a spec that does not read or is not of the shipped one's shape (corelib/spec.rs
+  `as_shipped`: a value of another type, a key more or less), or with a stage whose settings.json holds what no
+  `begin` writes (skills/stage.rs `as_begun`), are Perl's whole calls. Without a perl they end `REFUSED:
+  helper-runtime`.
 - The refused calls of a session's agents count when its main transcript cannot be read. Perl looks no
   further there, and may list an approval as checked that was refused.
-- A stage whose `settings` are no object ends `publish`, `evidence` and `stamp` with Perl's text, but without
-  its ` at <file> line N.`.
+- A stage whose `settings` are no object ends `evidence` and `stamp` with Perl's text, but without its
+  ` at <file> line N.`.
 - `publish` asks git for the branch once before the first file is written, so that a ticket pattern only Perl
   takes hands the call over in time.
 - A recipe file named `.md`, or with a newline in its name: Perl warns of an undefined item and leaves it
@@ -553,8 +566,7 @@ them:
   bytes and read back as characters), so an `unsupported` program is asked again each time.
 
 Accepted differences: a ledger row whose id is a list or an object prints `ARRAY(0x0)` or `HASH(0x0)`,
-where Perl prints an address; a letter that got a lower case after Unicode 13 gives another client id
-than Perl 5.34's `lc`; Perl's own warnings on stderr (a null among the commands of a damaged caps cache) are not
+where Perl prints an address; Perl's own warnings on stderr (a null among the commands of a damaged caps cache) are not
 copied. A panic of the native helper still exits 70, where Perl's eval would say `NOT QUEUED (error)`.
 `notice claim` makes its marker with the lock module's claim: a marker whose close fails (a full disk, a
 network file system) is not left behind, and the answer is `REFUSED: marker-unwritable`, exit 3. Perl has

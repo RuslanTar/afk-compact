@@ -323,7 +323,7 @@ fn folder(p: &Path) {
 
 /// The case's folder made anew: `acct` (HOME), `cwd` (where the call runs) and its files, in the
 /// order the case names them.
-fn lay(stage: &Stage, dir: &Path, c: &Case) {
+pub fn lay(stage: &Stage, dir: &Path, c: &Case) {
     if dir.exists() {
         open_all(dir);
         std::fs::remove_dir_all(dir).unwrap();
@@ -395,7 +395,7 @@ fn make(stage: &Stage, dir: &Path, m: &Made) {
 }
 
 /// Everything under a folder: path, kind and mode, a file's bytes and set time, a link's target.
-fn left(dir: &Path) -> Vec<String> {
+pub fn left(dir: &Path) -> Vec<String> {
     fn walk(top: &Path, dir: &Path, out: &mut Vec<String>) {
         let mut l: Vec<PathBuf> = match std::fs::read_dir(dir) {
             Ok(l) => l.flatten().map(|e| e.path()).collect(),
@@ -494,6 +494,17 @@ pub fn run(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
             break o;
         }
     };
+    Seen {
+        code: o.status.code(),
+        out: o.stdout,
+        err: o.stderr,
+        left: left(dir),
+    }
+}
+
+/// A call over what earlier ones left in the folder ([`lay`] makes it): a chain may change sides between two.
+pub fn next(stage: &Stage, dir: &Path, c: &Case, side: Side) -> Seen {
+    let o = command(stage, dir, c, side).output().unwrap();
     Seen {
         code: o.status.code(),
         out: o.stdout,

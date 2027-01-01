@@ -871,6 +871,12 @@ fn approvals() {
         ),
         claim(c("0 ", PUSH), "2026-10-21T13:01:30+03:00"),
         claim(c("0 ADVISORY approval-unchecked", PUSH), "never"),
+        // a minute whose second digit is of another script is its first digit
+        claim(
+            c("0 ADVISORY approval-quote", PUSH),
+            "2026-10-21T13:9\u{661}:00+03:00",
+        )
+        .warns(),
         // the record of the hashes is there already
         c("0 ADVISORY approval-hash-unrecorded exists", PUSH).file(
             format!("{ROOT}/.sessions/approvals/{SID}.{NONCE}.json"),
@@ -1108,7 +1114,8 @@ fn approvals_of_the_own_chain() {
         {
             let odd = PUSH.replace("feat/z @ 1a2b3c4", "feat/z @ 1a2b3c4 (the \u{fb01}rst)");
             let c = lends(c(WROTE, STANDS), SID, "", &[&odd, STANDS]);
-            told(c, "U-4").native(&["U-5"], UNCHECKED, &[])
+            let named = [UNCHECKED, &["ADVISORY approval-dropped U-4"]].concat();
+            told(c, "U-4").native(&["U-5"], &named, &[])
         },
         told(lends(c(WROTE, STANDS), SID, "", &[PUSH, STANDS]), "U-4"),
         // a context-only line is carried, and grants nothing
@@ -1998,7 +2005,29 @@ fn a_folder_whose_name_is_not_ascii() {
     check(&s, &cases);
 }
 
-/// `settings.json` of a stage whose own `settings` are no object: Perl's die text names a line of its source.
+/// A draft that is no UTF-8 stays bytes, and each of its lines that is one is measured in characters.
+#[test]
+fn a_draft_of_odd_bytes_is_measured_by_the_line() {
+    let s = Stage::new("d2-bytes");
+    let odd = |t: String| {
+        let at = t.find("retry window\" — scope").unwrap();
+        [&t.as_bytes()[..at], b"\xff", &t.as_bytes()[at..]].concat()
+    };
+    let own = format!("- x{}\n", " — y".repeat(190));
+    let volatile = format!(
+        "- Volatile: /v/{} — missing at 2026-10-21 14:05 +0300\n",
+        "x".repeat(900)
+    );
+    let case = |evidence: &str| {
+        call(
+            "3 LINT step1-mismatch",
+            odd(draft(&[("Evidence", evidence)]).replace("\" — scope", " retry window\" — scope")),
+        )
+    };
+    check(&s, &[case(&own), case(&volatile)]);
+}
+
+/// `settings.json` of a stage whose own `settings` are no object is not begin's: the call is Perl's.
 #[test]
 fn a_stage_whose_settings_are_no_object() {
     let s = Stage::new("d2-stage");
@@ -2006,14 +2035,14 @@ fn a_stage_whose_settings_are_no_object() {
     let dies = "70 publish: Not a HASH reference";
     let text = "70 publish: Can't use string (\"";
     let cases = [
-        with(dies, "[]"),
-        with(dies, "[1]"),
-        with(text, "\"x\""),
-        with(text, "true"),
-        with(text, "7"),
+        with(dies, "[]").handed(),
+        with(dies, "[1]").handed(),
+        with(text, "\"x\"").handed(),
+        with(text, "true").handed(),
+        with(text, "7").handed(),
         with(WROTE, "null"),
-        with(WROTE, "0"),
-        with(WROTE, "\"\""),
+        with(WROTE, "0").handed(),
+        with(WROTE, "\"\"").handed(),
         with(WROTE, "{}"),
     ];
     same_but(&s, &cases, |seen| {

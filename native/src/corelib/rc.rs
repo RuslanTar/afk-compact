@@ -46,7 +46,8 @@ pub struct Init {
 
 /// The settings hold patterns that Perl may take and this helper does not support: their keys
 /// (`ticket_pattern`, `secret_extra_rules:<n>`, `prod_patterns:<n>`, `protected_branches:<n>`), or
-/// the spec does in a key the command matches with (`spec:<key>`).
+/// the spec does in a key the command matches with (`spec:<key>`), or is not the shipped one's shape
+/// (`spec:shape`, for `begin` and `publish`).
 /// The whole call belongs to Perl.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NeedsPerl(pub Vec<String>);
@@ -379,6 +380,11 @@ impl Read {
         unsupported.extend(places("protected_branches", &protected.unsupported));
         if prod.spec_unsupported {
             unsupported.push("spec:prod_classes".into());
+        }
+        // these two hold the user's ledger: nothing of a spec that is not the shipped one's shape is answered here
+        let whole = || spec.as_ref().is_ok_and(Spec::as_shipped);
+        if matches!(a.sub, "begin" | "publish") && !whole() {
+            unsupported.push("spec:shape".into());
         }
         if let Ok(s) = &spec {
             let keys = spec_patterns(a.sub).iter().filter(|k| s.unsupported(k));

@@ -23,6 +23,74 @@ pub struct Stage {
     pub ctx: Sctx,
 }
 
+/// What `begin` writes as a text, or as nothing, into a stage's settings.json.
+const TEXTS: &[&str] = &[
+    "session_id",
+    "sid8",
+    "actor",
+    "nonce",
+    "stem",
+    "date",
+    "checked_at",
+    "bucket",
+    "bucket_rel",
+    "bucket_source",
+    "repo",
+    "worktree",
+    "branch",
+    "head",
+    "work_hash",
+    "cwd",
+    "previous_session_id",
+    "lineage_reason",
+    "previous_handoff",
+    "previous_kind",
+    "previous_sid8",
+    "previous_stamp",
+    "own_previous_handoff",
+    "queue_lane",
+    "queue_mode",
+    "handoff_ht",
+    "slug",
+    "mode",
+    "mode_reason",
+    "gsd_state",
+    "identity_degraded",
+    "acuity_floor",
+];
+
+/// Whether a stage's settings.json holds only keys that `begin` writes (this version's or an older one's), each
+/// with a value of its type or none. `begin` and `publish` read no other one: the whole call is Perl's then, before
+/// anything is written. So a key that is not here cannot be read from a stage, and a new one must be put here.
+pub fn as_begun(s: &Val) -> bool {
+    fn each(v: &Val, ok: impl Fn(&str, &Val) -> bool) -> bool {
+        match v {
+            Val::Map(kv) => {
+                (kv.iter()).all(|(k, v)| std::str::from_utf8(&k.b).is_ok_and(|k| ok(k, v)))
+            }
+            v => matches!(v, Val::Null),
+        }
+    }
+    let text = |v: &Val| matches!(v, Val::Null | Val::Str(_));
+    let number = |v: &Val| matches!(v, Val::Null | Val::Num(_));
+    let ids = |v: &Val| match v {
+        Val::Arr(l) => l.iter().all(|v| matches!(v, Val::Str(_))),
+        v => matches!(v, Val::Null),
+    };
+    let file = |k: &str, v: &Val| match k {
+        "path" | "sha256" => text(v),
+        "epoch" => number(v),
+        "ids" => ids(v),
+        _ => false,
+    };
+    each(s, |k, v| match k {
+        "v" => number(v),
+        "settings" => each(v, |_, v| text(v) || number(v)),
+        "ledger_base" | "ledger_copy" => each(v, file),
+        k => TEXTS.contains(&k) && text(v),
+    })
+}
+
 /// skills::stage::open_stage for the command `sub`: the stage must be `<bucket>/.staging/<sid8>-<nonce>`
 /// of the bucket its settings name.
 ///
@@ -40,6 +108,9 @@ pub fn open_stage(sub: &'static str, dir: Option<&PStr>) -> Result<Stage, End> {
     let raw = sutil::read_file(&glue(&[&dir, &"/settings.json"]), Some(262_144));
     let s = raw.and_then(|r| sutil::json_decode(&r));
     let mut s = s.filter(util::is_hash).ok_or_else(none)?;
+    if sub == "publish" && !as_begun(&s) {
+        return Err(End::Perl);
+    }
     let sid = str_at(&s, "session_id").filter(|_| util::truthy(s.get("session_id")));
     let sid = sid.ok_or_else(none)?;
     let bucket = util::plain_at(&s, "bucket").and_then(|b| abs_path(&b));
@@ -127,4 +198,52 @@ pub fn evidence_rows(dir: &PStr) -> Vec<Val> {
     rows.filter_map(sutil::json_decode)
         .filter(util::is_hash)
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_what_begin_writes() {
+        let of = |t: &str| as_begun(&sutil::json_decode(t.as_bytes()).unwrap());
+        let others = [
+            "null",
+            "\"x\"",
+            "7",
+            "[]",
+            "{}",
+            "[\"x\"]",
+            "[null]",
+            "{\"x\":1}",
+            "[{}]",
+        ];
+        // the key, and which of the others it may be
+        let mut keys: Vec<(String, &[usize])> = TEXTS
+            .iter()
+            .map(|k| (format!("\"{k}\":@"), &[0, 1][..]))
+            .collect();
+        for (k, may) in [
+            ("\"v\":@", &[0, 2][..]),
+            ("\"more\":@", &[]),
+            ("\"settings\":@", &[0, 4, 7]),
+            ("\"settings\":{\"any\":@}", &[0, 1, 2]),
+            ("\"ledger_base\":@", &[0, 4]),
+            ("\"ledger_copy\":@", &[0, 4]),
+            ("\"ledger_base\":{\"path\":@}", &[0, 1]),
+            ("\"ledger_copy\":{\"path\":@}", &[0, 1]),
+            ("\"ledger_base\":{\"sha256\":@}", &[0, 1]),
+            ("\"ledger_base\":{\"epoch\":@}", &[0, 2]),
+            ("\"ledger_base\":{\"ids\":@}", &[0, 3, 5]),
+            ("\"ledger_base\":{\"more\":@}", &[]),
+        ] {
+            keys.push((k.into(), may));
+        }
+        for (k, may) in keys {
+            for (i, o) in others.iter().enumerate() {
+                let t = format!("{{{}}}", k.replace('@', o));
+                assert_eq!(of(&t), may.contains(&i), "{t}");
+            }
+        }
+    }
 }

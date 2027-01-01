@@ -15,6 +15,7 @@ use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs;
 use crate::skills::perl::{Re, S, any, apart, fmt, join, losing, re, s, take_failure};
 use crate::skills::quotes::{Ask, Given, Judge, Span, quotes_found};
+use crate::skills::sutil::iso_to_epoch;
 use crate::skills::{denied, spec};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -121,29 +122,6 @@ pub fn protected_line(rc: &RunCtx) -> Option<S> {
 
 // ------------------------------------------------------------------ claims
 
-/// skills::util::iso_to_epoch.
-fn iso_to_epoch(x: &S) -> Option<f64> {
-    let c = x.cap(
-        r"\A(\d{4})-(\d\d)-(\d\d)[T ](\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?\s*(Z|[+-]\d\d:?\d\d)?\z",
-        "",
-    )?;
-    let n = |k: usize| c.s(k).num();
-    if !(1..=12).contains(&n(2)) {
-        return None;
-    }
-    let e = crate::timefmt::timegm(n(6), n(5), n(4), n(3), n(2), n(1));
-    let off = match c.o(7) {
-        None => crate::timefmt::localtime(e)?.gmtoff,
-        Some(z) if z == "Z" => 0,
-        Some(z) => {
-            let d = z.with_all("[^0-9]", "", "").num();
-            let off = (d / 100) * 3600 + (d % 100) * 60;
-            if z.0.b[0] == b'-' { -off } else { off }
-        }
-    };
-    Some((e - off) as f64)
-}
-
 /// approvals::quote_floor: from when the session's rows count: None: the quotes stay unchecked; Some(None):
 /// from its start; Some(time): from a successor's claim on.
 pub(super) fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
@@ -172,8 +150,8 @@ pub(super) fn quote_floor(rc: &RunCtx, sid: &[u8]) -> Option<Option<f64>> {
     let raw = fs::read_file_skills(&p, Some(65536))?;
     let c = jsonc::decode(&raw).ok().filter(util::is_hash)?;
     let by = util::plain_at(&c, "session_id").filter(|b| SidForm::Ctx.valid(&b.b))?;
-    let at = iso_to_epoch(&S(util::plain_at(&c, "ts")?))?;
-    Some((by.b != sid).then_some(at))
+    let at = iso_to_epoch(&util::plain_at(&c, "ts")?)?;
+    Some((by.b != sid).then_some(at as f64))
 }
 
 /// The span of the session's own rows (skills::core::quotes_found); None: no record of its start.

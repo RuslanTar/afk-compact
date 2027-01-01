@@ -4,6 +4,7 @@
 use super::ids::flat;
 use crate::skills::perl::S;
 use crate::skills::spec_texts::Form;
+use crate::skills::sutil;
 
 /// Whether a text holds a backticked command: a span with white space inside.
 fn has_command(t: &S) -> bool {
@@ -135,7 +136,8 @@ fn pasted(l: &S) -> bool {
 /// not.
 pub fn helper_pasted(l: &S) -> bool {
     pasted(l)
-        && (!l.m(r"\A\s*(?:[-*]\s+)?Volatile:", "") || l.m(r" — (?:missing at |withheld\b)", ""))
+        && (!l.m(r"\A\s*(?:[-*]\s+)?Volatile:", "")
+            || S(sutil::text(&l.0)).m(r" — (?:missing at |withheld\b)", ""))
 }
 
 /// lint::_counts: whether the overlap counts the line.

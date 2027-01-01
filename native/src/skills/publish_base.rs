@@ -18,40 +18,41 @@ fn record(s: &Val) -> Option<&Val> {
     s.get("ledger_base").filter(|r| util::is_hash(r))
 }
 
-fn epoch_of(r: Option<&Val>) -> Option<f64> {
-    let e = r?.get("epoch").filter(|e| **e != Val::Null);
-    e.map(|e| util::number_of(Some(e)))
-}
-
 /// publish::_newer_own: the newest handoff this session saved in the stage's folder after the own chain's
 /// file that begin took (all of them when it took none).
 pub fn newer_own(c: &Sctx, s: &Val, bucket: &PStr, sid: &PStr, own: Option<&PStr>) -> Option<Doc> {
     let rec = record(s);
-    let since = epoch_of(rec).or_else(|| {
+    let since = rec.and_then(|r| match r.get("epoch")? {
+        Val::Null => None,
+        e => Some(util::number_of(Some(e))),
+    });
+    let since = since.or_else(|| {
         let d = read_doc(own.filter(|p| sutil::is_file(p))?)?;
         d.epoch.map(|e| e as f64)
     });
     let since = since.unwrap_or(0.0);
     let epoch = |d: &Doc| d.epoch.unwrap_or(0);
-    let mut l: Vec<Doc> = Vec::new();
-    for p in files(c, bucket) {
+    // older files are not read; every time is looked at before the first read, as in Perl
+    let mut paths = files(c, bucket);
+    paths.retain(|p| {
         let m = std::fs::metadata(fs::path(&p.b)).ok();
-        if (m.map_or(0, |m| sutil::mtime(&m)) as f64) < since {
-            // older files are not read
-            continue;
-        }
-        l.extend(read_doc(&p).filter(|d| {
-            let who = d.parsed.get("session_id");
-            let mine = who.map_or(sid.b.is_empty(), |w| util::eq(w, sid));
-            is_handoff(d) && !imported(d) && mine
-        }));
-    }
+        m.map_or(0, |m| sutil::mtime(&m)) as f64 >= since
+    });
+    // (one at a time: of the other sessions' files no text is kept)
+    let own_handoff = |d: &Doc| {
+        let who = d.parsed.get("session_id");
+        let mine = who.map_or(sid.b.is_empty(), |w| util::eq(w, sid));
+        is_handoff(d) && !imported(d) && mine
+    };
+    let l = paths.iter().filter_map(read_doc).filter(own_handoff);
+    let mut l: Vec<Doc> = l.collect();
     l.sort_by(|a, b| {
         let t = epoch(b).cmp(&epoch(a));
         t.then_with(|| b.path.key_form().cmp(&a.path.key_form()))
     });
     let n = l.into_iter().next()?;
-    let was = rec.and_then(|r| str_at(r, "path")).or_else(|| own.cloned());
+    let was = rec.and_then(|r| str_at(r, "path"));
+    let was = was.or_else(|| own.cloned());
     let same = was.is_some_and(|w| util::eq(&w, &n.path));
     (!same && epoch(&n) as f64 > since).then_some(n)
 }
@@ -68,13 +69,16 @@ fn files(c: &Sctx, bucket: &PStr) -> Vec<PStr> {
 }
 
 /// The files that say which approvals are spent: the own chain's (this folder's, and `own`), and the
-/// session's last handoff elsewhere.
+/// session's last handoff elsewhere. The pin is read before the folder, as in Perl: a handoff that is published
+/// meanwhile changes the pin after its file is there.
 pub fn past_files(
     c: &Sctx,
     bucket: &PStr,
     sid: &PStr,
     own: Option<&PStr>,
 ) -> (Vec<PStr>, Option<PStr>) {
+    let last = pins::pin_read(c, sid);
+    let last = last.and_then(|p| util::plain_at(p.get("last_handoff")?, "path"));
     let mut line = vec![sctx::sid8(sid)];
     line.extend(c.chain(sid, 3).iter().map(|l| sctx::sid8(&l.sid)));
     let marks: Vec<S> = line.iter().map(|x| s(&format!("_{x}_"))).collect();
@@ -83,8 +87,6 @@ pub fn past_files(
         marks.iter().any(|m| f.index(m).is_some_and(|at| at > 0))
     };
     let here = files(c, bucket).into_iter().filter(named);
-    let last = pins::pin_read(c, sid);
-    let last = last.and_then(|p| str_at(p.get("last_handoff")?, "path"));
     (own.cloned().into_iter().chain(here).collect(), last)
 }
 
@@ -158,16 +160,15 @@ pub fn ledger_base(
     } else {
         "is gone"
     };
-    let ids = match rec.get("ids") {
-        Some(Val::Arr(l)) => l.iter().filter_map(util::plain).map(S).collect(),
-        _ => Vec::new(),
-    };
     LedgerBase {
         why: Some(fmt(
             "{} {} since begin, and the copy in the stage too",
             &[&S(path), &S::from(how)],
         )),
-        expected: ids,
+        expected: match rec.get("ids") {
+            Some(Val::Arr(l)) => l.iter().filter_map(util::scalar).map(S).collect(),
+            _ => Vec::new(),
+        },
         ..LedgerBase::default()
     }
 }

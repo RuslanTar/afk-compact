@@ -252,20 +252,6 @@ impl Publish {
         let Some(body) = body.filter(|b| b.m(r"\S", "")) else {
             return Err(self.refuse(lit("no-draft")));
         };
-        if self.c.rc.spec.is_err() {
-            return Err(self.refuse(lit("spec-missing")));
-        }
-        let need = [
-            "frontmatter_keys_handoff",
-            "frontmatter_keys_export",
-            "time_re",
-            "lint_ids",
-            "carry.tag_re",
-            "private_path_classes",
-        ];
-        if let Some(k) = spec_texts::missing(self.c.rc.spec.as_ref().ok(), &need) {
-            return Err(self.refuse(lit(&format!("spec-missing {k}"))));
-        }
         self.ht = self
             .at("handoff_ht")
             .filter(|h| handoff_turn::valid_ht(&h.b));
@@ -335,6 +321,8 @@ impl Publish {
         } else {
             self.at("own_previous_handoff").filter(|_| foreign)
         };
+        let jobs = recorded(self.sid_dir.as_ref());
+        let evidence = stage::evidence_rows(&self.dir);
         // a handoff this session saved after begin is the newest own one, so it decides, not begin's
         let newer = newer_own(&self.c, &self.s, &self.bucket, &self.sid, own_path.as_ref());
         let own_path = newer.as_ref().map(|d| d.path.clone()).or(own_path);
@@ -380,8 +368,8 @@ impl Publish {
             ledger,
             copy: saved_copy(&self.s),
             past,
-            jobs: recorded(self.sid_dir.as_ref()),
-            evidence: stage::evidence_rows(&self.dir),
+            jobs,
+            evidence,
             times: stage::printed_times(&self.dir, &self.s),
             floor: quote_floor(&self.c, &self.sid),
             chain: chain.into_iter().collect(),
@@ -403,7 +391,7 @@ impl Publish {
         let floor = self.row.get("acuity_floor").and_then(util::plain).map(S);
         let floor = floor.filter(|f| *f != "-");
         let queue_off = self.at("queue_mode").is_some_and(|q| util::is(&q, "off"));
-        let r = lint::lint(
+        lint::lint(
             &mut self.c.rc,
             &In {
                 body,
@@ -439,11 +427,7 @@ impl Publish {
                 cwd: &sutil::cwd(),
                 git: &self.git,
             },
-        );
-        match r {
-            Err(End::Die(e)) if e.b.starts_with(b"spec-missing ") => Err(self.refuse(e)),
-            r => r,
-        }
+        )
     }
 
     /// The lints, what publish mends itself, and the approval lines that go to Open questions.
@@ -921,6 +905,7 @@ impl Publish {
             let dest = glue(&[&edir, &"/", &rel.0]);
             sutil::mkdir_p(&sutil::dirname(&dest))?;
             new(&dest, &t.0)?;
+            let sum = sha256_file(&dest).map(|h| PStr::ascii(&h));
             let changed = std::fs::metadata(fs::path(&dest.b)).ok();
             let changed = changed.map(|m| sutil::mtime(&m));
             let ascii = |t: String| Some(PStr::ascii(&t));
@@ -928,7 +913,7 @@ impl Publish {
                 Some(dest.clone()),
                 Some(from),
                 ascii(t.size().to_string()),
-                sha256_file(&dest).map(|h| PStr::ascii(&h)),
+                sum,
                 ascii(iso_local(changed)),
                 ascii(iso_local(Some(self.now))),
                 Some(PStr::ascii("0600")),
