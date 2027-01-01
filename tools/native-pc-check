@@ -367,6 +367,32 @@ def l_settings_own(ctx):
     return "written with a backup; the consent key counts there and nowhere else; a second name refuses"
 
 
+def l_state_home(ctx):
+    """XDG_STATE_HOME names the state folder for both helpers or for neither: only a value with `/` first.
+    The native helper gets each value as the user wrote it; Git Bash rewrites `/c/x` to `C:/x` for a Windows
+    program, so the launcher has to hand it on untouched (MSYS2_ENV_CONV_EXCL)."""
+    ctx.need_bash()
+    seen = {}
+    for n, form in enumerate(("backslash", "slash", "git-bash") if WINDOWS else ("slash",)):
+        for side in ("native", "perl"):
+            h = Home(ctx, "state-home-{}-{}".format(n, side))
+            x = os.path.join(h.base, "xdg")
+            value = {"backslash": x.replace("/", "\\"), "slash": fwd(x), "git-bash": "/" + fwd(x)[0].lower() + fwd(x)[2:]}[form]
+            got = h.hook("SessionStart", side=side, XDG_STATE_HOME=value)
+            want(got[0] == 0, "{} with {}: exit {}, {!r}".format(side, value, got[0], got[2][:300]))
+            got = h.call(["status", "--sid", A], side=side, XDG_STATE_HOME=value)
+            want(got[0] == 0, "{} with {}: status exit {}, {!r}".format(side, value, got[0], got[2][:300]))
+            seen[form, side] = sorted("{}/{}".format(where, f) for where, d in
+                                      (("xdg", x), ("home", os.path.join(h.home, ".local", "state")))
+                                      for f in (os.listdir(os.path.join(d, ctx.name)) if os.path.isdir(os.path.join(d, ctx.name)) else []))
+        a, b = seen[form, "native"], seen[form, "perl"]
+        here = "xdg" if form == "git-bash" or not WINDOWS else "home"
+        for side, l in (("native", a), ("perl", b)):
+            want("{}/handoffs".format(here) in l and "{}/cache".format(here) in l and {p.split("/")[0] for p in l} == {here},
+                 "{} ({}): the {} helper keeps its state in {}, want all of it in {}".format(form, value, side, l, here))
+    return "both helpers keep it in one place: " + "; ".join("{}: {}".format(f, ", ".join(l)) for (f, s), l in seen.items() if s == "native")
+
+
 def l_status(ctx):
     h = Home(ctx, "status")
     h.hook("SessionStart")
@@ -909,6 +935,7 @@ LINES = [
     ("migrate-live", "GATE: migrate leaves a live session's files; WIN-ID-06", l_migrate_live),
     ("settings-set", "settings set refuses another HOME; W-PATH-4", l_settings_set),
     ("settings-own", "settings set in the account's own home; W-PATH-4", l_settings_own),
+    ("state-home", "XDG_STATE_HOME: both helpers take it, or neither", l_state_home),
     ("hook-bytes", "W-HOOK-2 stdin bytes", l_hook_bytes),
     ("start-time", "W-HOOK-3 start-up", l_start_time),
     ("twin", "the same calls through the Perl helper", l_twin),

@@ -32,7 +32,7 @@ const ROWS: &[&str] = &[
 
 /// cachestate::base: `${XDG_STATE_HOME:-~/.local/state}/<plugin>`; None without an absolute home.
 pub fn base(ctx: &Ctx) -> Option<Vec<u8>> {
-    let root = match util::env("XDG_STATE_HOME").filter(|x| util::is_abs(x)) {
+    let root = match util::state_home() {
         Some(x) => x,
         None => {
             let h = fs::home();

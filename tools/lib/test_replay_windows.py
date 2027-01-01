@@ -462,6 +462,22 @@ class HelperEnv(unittest.TestCase):
         self.assertEqual(replay_os.helper_env(env, "perl", "C:\\p", True)["TEMP"], "C:\\T\\replay-1\\tmpdir")
 
 
+class StateHome(unittest.TestCase):
+    """XDG_STATE_HOME counts for a helper only with a `/` first: a native one on Windows gets the recorded
+    folder as a user of Git Bash writes it."""
+
+    def test_the_native_helpers_form(self):
+        def of(v, helper="cmd=C:/p/store.exe", windows=True, stock=False):
+            return replay_os.helper_env({"XDG_STATE_HOME": v}, helper, "C:/p", windows, stock=stock)["XDG_STATE_HOME"]
+        self.assertEqual(of("C:\\t\\replay-1/xdg"), "/c/t/replay-1/xdg")
+        self.assertEqual(of("C:/t/xdg"), "/c/t/xdg")
+        self.assertEqual(of("relative/x"), "relative/x")
+        self.assertEqual(of("/t/xdg", windows=False), "/t/xdg")
+        # Perl's own replays keep the value as they had it
+        self.assertEqual(of("C:/t/xdg", helper="cmd=C:/Git/bin/bash.exe $PLUGIN/scripts/x-store"), "C:/t/xdg")
+        self.assertEqual(of("C:/t/xdg", stock=True), "C:/t/xdg")
+
+
 class WindowsRules(unittest.TestCase):
     """ROOT 7 and 8: the records that do not apply on Windows, and why."""
 

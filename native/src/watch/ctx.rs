@@ -125,8 +125,7 @@ fn no_end_slash(v: &[u8]) -> &[u8] {
 /// ctx.pm `_state_root`: the default root reads under $XDG_STATE_HOME when that is absolute.
 fn state_root(v: &[u8], brand: &[u8]) -> Vec<u8> {
     let default = expand(Some(named(HANDOFF_ROOT, brand)));
-    let xdg = util::env("XDG_STATE_HOME").filter(|x| util::is_abs(x));
-    let (Some(d), Some(xdg)) = (default, xdg) else {
+    let (Some(d), Some(xdg)) = (default, util::state_home()) else {
         return v.to_vec();
     };
     let d = one_slash(&d);

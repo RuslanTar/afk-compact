@@ -985,6 +985,11 @@ def helper_env(env, helper, plugin, windows, stock=False):
             out["TEMP"] = out["TMP"] = win_native(out["TMPDIR"])
         if out.get("HOME"):
             out["USERPROFILE"] = win_native(out["HOME"])
+        # the helpers take XDG_STATE_HOME only with a `/` first (util.rs state_home): a user of Git Bash
+        # writes `/c/x`, and the launcher is to hand it on so
+        x = w_path_1((out.get("XDG_STATE_HOME") or "").replace("\\", "/"))
+        if re.match(r"[A-Za-z]:/", x) and helper and helper.startswith("cmd=") and not stock and not msys_helper(helper, windows):
+            out["XDG_STATE_HOME"] = cygdrive_spelling(x)
     return out
 
 

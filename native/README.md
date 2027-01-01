@@ -519,6 +519,11 @@ one, but for heal-check's:
   `REFUSED: protected-root`, nothing deleted. A share that a text alone names is not asked for. A known limit,
   kept on purpose: one such copy, as in a store brought over from a Mac, refuses every run until the handoff that
   names it is older than the age prune works with.
+- XDG_STATE_HOME counts on Windows as it does for Perl under Git Bash and for the launcher: only with a `/`
+  first (`/c/state`), at every reader (`util::state_home`); `C:\state` and `C:/state` read as unset, or the
+  helpers would keep two state trees. Git Bash rewrites `/c/state` to `C:/state` for a Windows program, so the
+  launcher has to hand the value on untouched. A folder of Git Bash's own (`/tmp/x`, `/state`) has no Windows
+  name here and reads as unset, where Perl takes it.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 

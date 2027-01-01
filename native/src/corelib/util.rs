@@ -304,7 +304,7 @@ pub fn posix_form(p: &[u8]) -> Vec<u8> {
 /// On Windows a path of it is in W-PATH-1's form, and HOME is the home folder whether or not it is set
 /// (W-PATH-4: a native program is often given USERPROFILE alone).
 pub fn env(name: &str) -> Option<Vec<u8>> {
-    const PATHS: [&str; 8] = [
+    const PATHS: [&str; 7] = [
         "CLAUDE_CODE_EXECPATH",
         "CLAUDE_CODE_TMPDIR",
         "CLAUDE_CONFIG_DIR",
@@ -312,7 +312,6 @@ pub fn env(name: &str) -> Option<Vec<u8>> {
         "CLAUDE_PLUGIN_ROOT",
         "CLAUDE_PROJECT_DIR",
         "TMPDIR",
-        "XDG_STATE_HOME",
     ];
     if OsKind::HOST == OsKind::Windows && name == "HOME" {
         return Some(fs::home()).filter(|h| !h.is_empty());
@@ -322,6 +321,20 @@ pub fn env(name: &str) -> Option<Vec<u8>> {
         return v.map(|v| plat::output_form(&v, OsKind::HOST));
     }
     v
+}
+
+/// $XDG_STATE_HOME as Perl takes it: a value that starts with `/`; any other reads as unset, on Windows
+/// `C:\state` and `C:/state` too (Perl under Git Bash and the launcher pass them over, so a helper that
+/// took them would keep a second state tree). There `/c/state` is `C:/state`; a folder of Git Bash's own
+/// (`/tmp/x`) cannot be told and reads as unset.
+pub fn state_home() -> Option<Vec<u8>> {
+    let v = crate::seams::env("XDG_STATE_HOME")?;
+    state_home_of(&fs::os_text(&v), OsKind::HOST)
+}
+
+fn state_home_of(v: &[u8], os: OsKind) -> Option<Vec<u8>> {
+    let v = Some(v).filter(|v| v.starts_with(b"/"))?;
+    crate::skills::prune_paths::told(v, os)
 }
 
 /// The members of a payload from Claude Code that are paths.
@@ -626,6 +639,30 @@ pub fn trace(step: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What Perl takes of $XDG_STATE_HOME, and no more: a value that starts with `/`.
+    #[test]
+    fn the_state_home_is_perls() {
+        let of =
+            |v: &str, os| state_home_of(v.as_bytes(), os).map(|b| String::from_utf8(b).unwrap());
+        for (v, want) in [
+            (r"C:\state", None),
+            ("C:/state", None),
+            (r"c:\state", None),
+            ("/c/state", Some("C:/state")),
+            ("/c/state/", Some("C:/state")),
+            ("//srv/share/state", Some("//srv/share/state")),
+            ("/tmp/state", None),
+            ("state", None),
+            ("", None),
+        ] {
+            assert_eq!(of(v, OsKind::Windows).as_deref(), want, "{v}");
+        }
+        assert_eq!(of("/x/state/", OsKind::Unix).as_deref(), Some("/x/state/"));
+        for v in [r"C:\state", "C:/state", "state", ""] {
+            assert_eq!(of(v, OsKind::Unix), None, "{v}");
+        }
+    }
 
     /// A payload's paths come with backslashes on Windows and are kept with `/`; its texts are not touched.
     #[test]
