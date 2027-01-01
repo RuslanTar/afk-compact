@@ -5,14 +5,17 @@
 use super::begin_fit::{fit, json_lines, num};
 use super::cli::{self, End, Opts};
 use super::core_queue::Mode;
+use super::lint::ledger::twenty;
 use super::perl::{self, S};
 use super::sctx::{self, Identity, Link, Sctx};
 use super::store_lists::{self, Listed};
 use super::sutil::{self, glue, str_at};
 use super::workfacts::{self, Where, Work};
-use super::{core, core_calls, gitfacts, live, pins, spec, stamp, stamps, store};
+use super::{core, core_calls, gitfacts, live, pins, spec, stage, stamp, stamps, store};
 use crate::corelib::gsd::Hash;
-use crate::corelib::{handoff_turn, lock_view, nonce, plugver, repomode, settings_read, util};
+use crate::corelib::{
+    handoff_turn, ledgermerge, lock_view, nonce, plugver, repomode, settings_read, util,
+};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
 use std::collections::HashSet;
@@ -100,6 +103,8 @@ struct Base {
     w: Where,
     work: Option<Work>,
     topic: Option<String>,
+    /// `--new-line`: nothing goes on from another folder.
+    new_line: bool,
 }
 
 fn begin(o: &Opts) -> Result<PStr, End> {
@@ -128,40 +133,50 @@ fn begin(o: &Opts) -> Result<PStr, End> {
         w,
         work,
         topic: slug(o.text("topic")),
+        new_line: o.flag("new-line"),
     };
-    let (mut bucket, repin) = bucket_of(&mut c, &b, o.flag("topic-explicit"))?;
+    let (mut bucket, was, repin) = bucket_of(&mut c, &b, o.flag("topic-explicit"))?;
     let sid_dir = core_calls::sid_dir(&c);
     let ht = sid_dir
         .as_ref()
         .and_then(|d| handoff_turn::open_for_begin(&d.b));
     let ht = ht.map(|h| sutil::text_deep(&h));
     let place = stage_of(&c, &b, &mut bucket, sid_dir.as_ref(), ht.as_ref())?;
-    reply(&mut c, &b, &bucket, repin, &place, ht.as_ref(), &flags)
+    reply(
+        &mut c,
+        &b,
+        (&bucket, &was),
+        repin,
+        &place,
+        ht.as_ref(),
+        &flags,
+    )
 }
 
 /// The pin, its lineage, the branch, the topic; `--topic-explicit` takes the topic's unless another live
-/// session holds it.
-fn bucket_of(c: &mut Sctx, b: &Base, explicit: bool) -> Result<(Bucket, Option<Val>), End> {
+/// session holds it. With the folder the session was in, and what the re-pin says.
+fn bucket_of(c: &mut Sctx, b: &Base, explicit: bool) -> Result<(Bucket, PStr, Option<Val>), End> {
     let topic = b.topic.as_deref().map(PStr::ascii);
     let r = core_calls::bucket_resolve(&mut c.rc, &b.id.sid, &b.cwd, topic.as_ref())?;
     let now = Bucket {
         path: r.path,
         source: jsonc::s(r.source.label()),
     };
+    let was = now.path.clone();
     // a topic `0` is none to Perl's test
     let Some(topic) = topic.filter(|t| explicit && t.b != b"0") else {
-        return Ok((now, None));
+        return Ok((now, was, None));
     };
     let want = glue(&[&c.root, &"/", &b.w.repo, &"/", &topic]);
     if util::eq(&want, &now.path) {
-        return Ok((now, None));
+        return Ok((now, was, None));
     }
     if let Some(holder) = bucket_holder(c, &want, &b.id.sid) {
         let r = vec![
             ("result", jsonc::s("refused")),
             ("held_by", jsonc::s(&holder)),
         ];
-        return Ok((now, Some(jsonc::map(r))));
+        return Ok((now, was, Some(jsonc::map(r))));
     }
     let from = text(&rel(c, &now.path));
     let to = Bucket {
@@ -169,7 +184,7 @@ fn bucket_of(c: &mut Sctx, b: &Base, explicit: bool) -> Result<(Bucket, Option<V
         source: jsonc::s("topic-explicit"),
     };
     let r = vec![("result", jsonc::s("ok")), ("from", from)];
-    Ok((to, Some(jsonc::map(r))))
+    Ok((to, was, Some(jsonc::map(r))))
 }
 
 /// The stage bound to the open handoff turn (one handoff a turn), else a new one.
@@ -257,8 +272,10 @@ fn stage_meta(stage: &PStr) -> Option<Val> {
 
 /// The document the new handoff carries on from, and the ones beside it.
 struct Carry {
-    /// Every handoff of the bucket, the newest first.
+    /// Every handoff of the bucket, the newest first; behind them `moved`.
     docs: Vec<Listed>,
+    /// The chain's last handoff of another folder, which goes on in one without a handoff of the chain.
+    moved: Option<usize>,
     /// Indexes into `docs`: the newest that is no import, this session's newest, the newest of its
     /// chain (this session or a predecessor), and all of the chain.
     base: Option<usize>,
@@ -272,16 +289,99 @@ fn sid_of(d: &Listed) -> PStr {
     s.unwrap_or_else(|| PStr::ascii(""))
 }
 
-fn carry(c: &Sctx, b: &Base, bucket: &PStr) -> Carry {
+/// skills::begin::_newest_first.
+fn newest_first(l: &mut [Listed]) {
+    l.sort_by(|x, y| newer_first(x, y));
+}
+
+fn newer_first(x: &Listed, y: &Listed) -> std::cmp::Ordering {
+    let t = y.epoch.unwrap_or(0).cmp(&x.epoch.unwrap_or(0));
+    t.then_with(|| y.path.key_form().cmp(&x.path.key_form()))
+}
+
+/// skills::begin::_elsewhere: the newest handoff of the own chain outside the bucket: in the folder the
+/// session was in (`was`), or the last one a pin of the chain names.
+fn elsewhere(c: &Sctx, b: &Base, was: &PStr, bucket: &PStr) -> Option<Listed> {
+    let sids = || std::iter::once(&b.id.sid).chain(b.chain.iter().map(|l| &l.sid));
+    let mut l: Vec<Listed> = Vec::new();
+    for sid in sids() {
+        let pin = pins::pin_read(c, sid);
+        let last = pin.as_ref().and_then(|p| p.get("last_handoff"));
+        let p = last.and_then(|l| str_at(l, "path"));
+        let p = p.filter(|p| sutil::is_file(p) && store_lists::in_store(c, p));
+        l.extend(p.and_then(|p| listed(&p)));
+    }
+    if !util::eq(was, bucket) {
+        let twins = store_lists::twin_buckets(c, was);
+        l.extend(twins.iter().flat_map(|p| store_lists::docs_in(p, false)));
+    }
+    l.retain(|d| {
+        let s = sid_of(d);
+        store_lists::is_handoff(d) && !store_lists::imported(d) && sids().any(|x| util::eq(x, &s))
+    });
+    newest_first(&mut l);
+    l.into_iter().next()
+}
+
+fn listed(path: &PStr) -> Option<Listed> {
+    Some(Listed {
+        doc: store::read_doc(path)?,
+        bucket: store::bucket_of(path),
+        is_copy: false,
+        source: None,
+        export_root: None,
+        export_path: None,
+    })
+}
+
+/// skills::begin::_newer_copy: the own chain's newest main summary copy with an ok verdict in the bucket
+/// when it is newer than the handoff (or there is none). File names carry the time, so only the newest files
+/// are read.
+fn newer_copy(c: &Sctx, b: &Base, bucket: &PStr, h: Option<&Listed>) -> Option<store::Doc> {
+    let sids: Vec<&PStr> = std::iter::once(&b.id.sid)
+        .chain(b.chain.iter().map(|l| &l.sid))
+        .collect();
+    let tags: Vec<S> = sids
+        .iter()
+        .map(|x| S::from(format!("_{}_c", sctx::sid8(x))))
+        .collect();
+    let ok = spec::strings(c.rc.spec.as_ref().ok(), "ok_verdicts");
+    let mut files: Vec<(S, PStr)> = Vec::new();
+    for b in store_lists::twin_buckets(c, bucket) {
+        let dir = glue(&[&b, &"/compact"]);
+        for f in sutil::list_dir(&dir).into_iter().map(S) {
+            let tag = f.at(f.offset(19), f.offset(30));
+            if f.len() > 30 && tags.contains(&tag) && f.0.b.ends_with(b".md") {
+                let p = glue(&[&dir, &"/", &f.0]);
+                files.push((f, p));
+            }
+        }
+    }
+    files.sort_by(|x, y| y.0.cmp(&x.0));
+    let empty = PStr::ascii("");
+    for d in files.iter().filter_map(|(_, p)| store::read_doc(p)) {
+        let who = d.parsed.get("session_id").unwrap_or(&empty);
+        if !sids.iter().any(|s| util::eq(s, who)) || !d.parsed.is("actor", "main") {
+            continue;
+        }
+        if h.is_some_and(|h| d.epoch.unwrap_or(0) <= h.epoch.unwrap_or(0)) {
+            return None;
+        }
+        let verdict = d.parsed.get("verdict").cloned().map(S).unwrap_or_default();
+        if ok.contains(&verdict) {
+            return Some(d);
+        }
+    }
+    None
+}
+
+fn carry(c: &Sctx, b: &Base, bucket: &PStr, was: &PStr) -> Carry {
     let mut docs: Vec<Listed> = store_lists::twin_buckets(c, bucket)
         .iter()
         .flat_map(|p| store_lists::docs_in(p, false))
         .filter(|d| store_lists::is_handoff(d))
         .collect();
-    docs.sort_by(|x, y| {
-        let t = y.epoch.unwrap_or(0).cmp(&x.epoch.unwrap_or(0));
-        t.then_with(|| y.path.key_form().cmp(&x.path.key_form()))
-    });
+    newest_first(&mut docs);
     let is_own = |d: &Listed| util::eq(&sid_of(d), &b.id.sid);
     let is_pred = |d: &Listed| b.chain.iter().any(|l| util::eq(&l.sid, &sid_of(d)));
     let cands: Vec<usize> = (0..docs.len())
@@ -291,8 +391,22 @@ fn carry(c: &Sctx, b: &Base, bucket: &PStr) -> Carry {
         cands.iter().copied().filter(|&i| f(&docs[i])).collect()
     };
     let own = of(&is_own).first().copied();
-    let chain = of(&|d| is_own(d) || is_pred(d));
-    let base = cands.first().copied();
+    let mut chain = of(&|d| is_own(d) || is_pred(d));
+    let mut base = cands.first().copied();
+    let moved = if chain.is_empty() && !b.new_line {
+        elsewhere(c, b, was, bucket)
+    } else {
+        None
+    };
+    let moved = moved.map(|m| {
+        // no older than the folder's newest: it is the base
+        if base.is_none_or(|i| newer_first(&m, &docs[i]).is_lt()) {
+            base = Some(docs.len());
+        }
+        chain = vec![docs.len()];
+        docs.push(m);
+        docs.len() - 1
+    });
     let kind = base.map(|i| match &docs[i] {
         d if is_own(d) => "own",
         d if is_pred(d) => "chain",
@@ -303,6 +417,7 @@ fn carry(c: &Sctx, b: &Base, bucket: &PStr) -> Carry {
         own,
         chain,
         kind,
+        moved,
         docs,
     }
 }
@@ -315,11 +430,10 @@ fn doc_stamp(d: &Listed) -> Option<PStr> {
     }
 }
 
-/// skills::begin::next_ids: of each prefix the highest number in the documents plus 1.
-fn next_ids(docs: &[&Listed]) -> Val {
+/// skills::begin::next_ids: of each prefix the highest number in the texts plus 1.
+pub fn next_numbers<'a>(texts: impl Iterator<Item = &'a S>) -> [(&'static str, i64); 3] {
     let mut max = [("U", 0), ("D", 0), ("X", 0)];
-    for d in docs {
-        let t = S(d.parsed.body.clone());
+    for t in texts {
         for m in t.all(r"(?<![A-Za-z0-9])([UDX])-([0-9]{1,6})(?![0-9])", "") {
             let slot = max.iter_mut().find(|(k, _)| m.s(1) == *k);
             if let Some(slot) = slot {
@@ -327,7 +441,7 @@ fn next_ids(docs: &[&Listed]) -> Val {
             }
         }
     }
-    jsonc::map(max.iter().map(|(k, n)| (*k, int(Some(n + 1)))).collect())
+    max.map(|(k, n)| (k, n + 1))
 }
 
 /// skills::begin::_rel: a path relative to the store root; one outside it whole.
@@ -594,13 +708,13 @@ pub(crate) fn gsd_value(s: Option<crate::corelib::gsd::Session>) -> (Val, Option
 fn reply(
     c: &mut Sctx,
     b: &Base,
-    bucket: &Bucket,
+    (bucket, was): (&Bucket, &PStr),
     repin: Option<Val>,
     at: &Place,
     ht: Option<&Val>,
     flags: &[(&'static str, Option<&PStr>)],
 ) -> Result<PStr, End> {
-    let ca = carry(c, b, &bucket.path);
+    let ca = carry(c, b, &bucket.path, was);
     let doc = |i: Option<usize>| i.map(|i| &ca.docs[i]);
     let base = doc(ca.base);
     let foreign = ca.kind == Some("foreign");
@@ -608,8 +722,14 @@ fn reply(
     let own_prev = prev.filter(|_| foreign);
     let base_sid8 = base.map(|d| sctx::sid8(&sid_of(d)));
     let base_stamp = base.and_then(doc_stamp);
-    let ids: Vec<&Listed> = base.into_iter().chain(own_prev).collect();
-    let next = next_ids(&ids);
+    let moved = doc(ca.moved);
+    let folder = moved.map_or_else(|| bucket.path.clone(), |m| store::bucket_of(&m.path));
+    let copy = newer_copy(c, b, &folder, prev);
+    let copy_body = copy.as_ref().map(|d| S(d.parsed.body.clone()));
+    let bodies = base.into_iter().chain(own_prev);
+    let bodies: Vec<S> = bodies.map(|d| S(d.parsed.body.clone())).collect();
+    let next = next_numbers(bodies.iter().chain(&copy_body));
+    let next = jsonc::map(next.iter().map(|(k, n)| (*k, int(Some(*n)))).collect());
     let undated = || PStr::ascii("undated");
     let notice = foreign.then(|| {
         let who = base_sid8.clone().filter(|s| !s.is_empty() && s != "0");
@@ -629,12 +749,35 @@ fn reply(
         }
         n
     });
+    let mut notices: Vec<PStr> = notice.into_iter().collect();
+    if let Some(m) = moved {
+        let from = rel(c, &m.path);
+        notices.push(glue(&[
+            &"no handoff of yours in this folder yet: the ledger goes on from ",
+            &from,
+        ]));
+    }
+    if let Some(p) = prev.filter(|p| store_lists::cut_off(c, p)) {
+        let mut all = ca.chain.iter().map(|&i| &ca.docs[i]);
+        let whole = all.find(|d| !util::eq(&d.path, &p.path) && !store_lists::cut_off(c, d));
+        let from = match whole {
+            Some(d) => glue(&[&"take them from ", &rel(c, &d.path)]),
+            None => PStr::ascii("no older whole one is here"),
+        };
+        notices.push(glue(&[
+            &"your handoff ",
+            &store::stem_of(&p.path),
+            &" is cut off (it has no end line), so ledger lines are missing or cut: ",
+            &from,
+        ]));
+    }
+    let notice = (!notices.is_empty()).then(|| sutil::join("; ", &notices));
     let own = doc(ca.own);
     let latest = own.map(|d| own_latest(c, b, d));
     // the other sessions' files since the chain's latest, but for the base
-    let since = own.or(prev).and_then(|d| d.epoch);
-    let others: Vec<Val> = ca
-        .docs
+    let since = own.or(prev.filter(|_| moved.is_none()));
+    let since = since.and_then(|d| d.epoch);
+    let others: Vec<Val> = ca.docs[..ca.moved.unwrap_or(ca.docs.len())]
         .iter()
         .filter(|d| {
             let s = sid_of(d);
@@ -740,6 +883,42 @@ fn reply(
     let sid8 = base_sid8.as_deref().map_or(Val::Null, jsonc::s);
     let base_stamp = opt(base_stamp.as_ref());
 
+    // the draft leaves unchanged ledger lines out and publish puts them back from the own chain's previous
+    // file as it is now: the stage keeps a byte copy of it, its sum and its ledger ids
+    let from = if foreign { own_prev } else { base };
+    let opts = core_calls::ledger_opts(&c.rc);
+    let body_of = |d: Option<&Listed>| d.map(|d| S(d.parsed.body.clone())).unwrap_or_default();
+    let mut in_copy = None;
+    if let (Some(d), Some(body)) = (&copy, &copy_body) {
+        let l = ledgermerge::in_copy(body, &body_of(from), &S::default(), &opts);
+        if !l.is_empty() {
+            in_copy = Some(glue(&[&rel(c, &d.path), &": ", &twenty(&l)]));
+        }
+    }
+    let mut ledger_base = vec![("path", Val::Null)];
+    if let Some(d) = from
+        && let Some(raw) = sutil::read_file(&d.path, None).map(|r| PStr::bytes(&r))
+    {
+        let ids = ledgermerge::ids(&body_of(from), &opts);
+        ledger_base = vec![
+            ("path", text(&d.path)),
+            ("sha256", jsonc::s(&sutil::sha256_hex(&raw))),
+            ("epoch", int(d.epoch)),
+            ("ids", Val::Arr(ids.iter().map(|i| jsonc::s(i)).collect())),
+        ];
+        if !at.resumed {
+            let to = glue(&[&at.stage, &"/", &stage::LEDGER_BASE]);
+            sutil::write_replace(&to, &raw, 0o600)?;
+        }
+    }
+    let ledger_copy = copy.as_ref().map_or(Val::Null, |d| {
+        let sum = stamps::sha256_file(&d.path);
+        jsonc::map(vec![
+            ("path", text(&d.path)),
+            ("sha256", sum.map_or(Val::Null, |h| jsonc::s(&h))),
+        ])
+    });
+
     let mut stage_settings = vec![
         ("v", num(1)),
         ("session_id", text(&b.id.sid)),
@@ -765,6 +944,8 @@ fn reply(
         ("previous_sid8", sid8.clone()),
         ("previous_stamp", base_stamp.clone()),
         ("own_previous_handoff", whole(own_prev)),
+        ("ledger_base", jsonc::map(ledger_base)),
+        ("ledger_copy", ledger_copy),
         ("queue_lane", lane),
         ("queue_mode", queue.at("mode").clone()),
         ("handoff_ht", ht.map_or(Val::Null, |h| h.at("ht").clone())),
@@ -848,6 +1029,9 @@ fn reply(
     out.set("reuse_window_min", Val::Num(window));
     out.set("mode", jsonc::map(mode));
     out.set("export_target", opt(export.as_ref()));
+    if let Some(l) = in_copy {
+        out.set("ledger_in_copy", Val::Str(l));
+    }
     if let Some(p) = plugin {
         out.set("plugin_notice", Val::Str(p));
     }

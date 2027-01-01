@@ -7,11 +7,13 @@
 pub mod fix;
 pub mod ids;
 pub mod items;
+pub mod ledger;
 
 use super::approvals::Asked;
 use super::approvals::carry::Chain;
 use super::approvals::lint::{Checked, Given, lint as approvals};
 use super::approvals::moved::{line_no, opens};
+use super::approvals::past::Past;
 use super::cli::End;
 use super::export;
 use super::perl::{Re, S, fmt, join, re, s, take_failure};
@@ -19,12 +21,12 @@ use super::spec::{get, lint_id, regex_at};
 use super::spec_read::{marker_re, sentinel_re};
 use super::spec_texts::{self as texts, Head};
 use super::{core_calls, jobs};
-use crate::corelib::ledger::Diff;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::repomode::Mode;
 use crate::corelib::util;
 use crate::jsonc::{PStr, Val};
 use crate::secrets::Hit;
+use ledger::{Base, Ledger};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
@@ -58,11 +60,12 @@ pub struct In<'a> {
     pub acuity_floor: Option<&'a S>,
     pub queue_off: bool,
     pub chain: &'a [Chain],
+    pub past: &'a Past,
     pub transcript: Option<&'a PStr>,
     pub sid: &'a PStr,
     pub floor: Option<Option<f64>>,
     pub context_only: bool,
-    pub ledger_base: Option<&'a S>,
+    pub ledger: Base<'a>,
     pub known: &'a Known,
     pub cwd: &'a PStr,
     /// What the call asked git before, for the approvals.
@@ -77,7 +80,7 @@ pub struct Found {
     /// The rating Resume here gives.
     pub acuity: Option<S>,
     pub approvals: Checked,
-    pub ledger: Diff,
+    pub ledger: Ledger,
 }
 
 /// The most line numbers `ADVISORY secret-warn` names.
@@ -224,6 +227,7 @@ fn checks(rc: &mut RunCtx, a: &In) -> Result<Found, End> {
             before: &before,
             note,
             chain: a.chain,
+            past: a.past,
             transcript: a.transcript,
             sid: a.sid,
             floor: a.floor,
@@ -234,37 +238,15 @@ fn checks(rc: &mut RunCtx, a: &In) -> Result<Found, End> {
     );
     out.block.extend(approvals.blocking.iter().cloned());
     out.adv.extend(approvals.advisory.iter().cloned());
-    let none = PStr::ascii("");
-    let base = a.ledger_base.map_or(&none, |b| &b.0);
-    let ledger = core_calls::ledger_check(rc, base, &a.body.0);
-    for (id, n) in &ledger.reused {
-        out.block("ledger-id-reuse", s(&format!("line {n} {id}")));
-    }
-    for (id, n) in &ledger.changed {
-        out.adv("ledger-changed", s(&format!("line {n} {id}")));
-    }
-    if !ledger.ids.is_empty() {
-        out.adv("ledger-carried", s(&ledger.ids.join(", ")));
-    }
-    // the carried lines reach the written file and its export, so they pass the path and secret checks too
-    let carried: Vec<(S, S)> = ledger
-        .carry
-        .iter()
-        .map(|(l, ..)| {
-            // the last carried line of that text names it
-            let ids = ledger.carry.iter().rev().find(|c| util::eq(&c.0, l));
-            let id = ids.and_then(|c| c.2.first()).map_or("line", String::as_str);
-            (s(&format!("carried {id}")), S(l.clone()))
-        })
-        .collect();
+    let ledger = ledger::ledger(rc, a, &approvals, &mut out)?;
     let doc = rc.spec.as_ref().ok();
-    private_paths(&d, doc, &carried, &mut out);
+    private_paths(&d, doc, &mut out);
     ranges(&d, doc, &mut out);
     recipes(a, &mut out);
     queue(&d, doc, &mut out);
-    let warned = secret_scan(rc, a, &carried, &mut out)?;
+    let warned = secret_scan(rc, a, &mut out)?;
     let doc = rc.spec.as_ref().ok();
-    sizes(&d, doc, &mut out);
+    sizes(&d, doc, ledger.merged.text.size(), &mut out);
     let acuity = acuity(&d, doc, &mut out);
     clutter(&d, doc, &mut out);
     if let Some(w) = warned {
@@ -578,12 +560,7 @@ fn provenance(d: &Draft, note: &S, out: &mut Out) {
 }
 
 /// Repo mode: a path of this machine left in the text the export would write.
-fn private_paths(
-    d: &Draft,
-    doc: Option<&crate::corelib::spec::Spec>,
-    carried: &[(S, S)],
-    out: &mut Out,
-) {
+fn private_paths(d: &Draft, doc: Option<&crate::corelib::spec::Spec>, out: &mut Out) {
     let Some((m, plan)) = d.a.repo else { return };
     let classes = texts::private_paths(doc);
     let ids = |l: &S| {
@@ -598,11 +575,6 @@ fn private_paths(
     for (i, l) in text.iter().enumerate() {
         if let Some(ids) = ids(l) {
             out.block("private-path", fmt("{} {}", &[&line_no(i + 1), &ids]));
-        }
-    }
-    for (name, l) in carried {
-        if let Some(ids) = ids(&export::body(l, m, plan)) {
-            out.block("private-path", fmt("{} {}", &[name, &ids]));
         }
     }
 }
@@ -713,21 +685,15 @@ fn queue(d: &Draft, doc: Option<&crate::corelib::spec::Spec>, out: &mut Out) {
 // ------------------------------------------------------------------ secrets
 
 /// A HARD hit in any text that is written blocks; the WARN hits' rules and lines come back.
-fn secret_scan(
-    rc: &mut RunCtx,
-    a: &In,
-    carried: &[(S, S)],
-    out: &mut Out,
-) -> Result<Option<S>, End> {
+/// (A ledger line put back warned when it was first published.)
+fn secret_scan(rc: &mut RunCtx, a: &In, out: &mut Out) -> Result<Option<S>, End> {
     let body = s("body.md");
     let named = |(n, t): (&S, &S)| (fmt("restart/{}", &[n]), t.clone());
     let mut l: Vec<(S, S)> = vec![(body.clone(), a.body.clone())];
     l.extend(a.recipes.iter().map(named));
     l.extend(a.extra.iter().map(|(n, t)| (n.clone(), t.clone())));
-    let own = l.len();
-    l.extend(carried.iter().cloned());
     let (mut rules, mut at) = (BTreeSet::new(), Vec::new());
-    for (k, (name, t)) in l.iter().enumerate() {
+    for (name, t) in &l {
         let hits = rc.scan_lines(&t.0)?;
         let is_hard = |h: &Hit| h.class.eq_ignore_ascii_case("HARD");
         let mut hard: BTreeSet<S> = BTreeSet::new();
@@ -736,8 +702,7 @@ fn secret_scan(
             let rule = S::text(h.rule.as_bytes());
             if is_hard(&h) {
                 hard.insert(rule);
-            } else if k < own {
-                // a carried line warned when it was published
+            } else {
                 rules.insert(rule);
                 lines.extend(n.unwrap_or_default());
             }
@@ -772,8 +737,8 @@ fn secret_scan(
 
 // ------------------------------------------------------------------ advisories
 
-fn sizes(d: &Draft, doc: Option<&crate::corelib::spec::Spec>, out: &mut Out) {
-    let size = d.a.body.size();
+/// `size`: of the draft with the ledger lines publish puts back.
+fn sizes(d: &Draft, doc: Option<&crate::corelib::spec::Spec>, size: usize, out: &mut Out) {
     if size > 20480 {
         out.adv("size", s(&format!("{size} B")));
     }

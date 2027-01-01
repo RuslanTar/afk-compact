@@ -38,6 +38,7 @@ pub mod job_stop;
 pub mod jobrec;
 pub mod keyset;
 pub mod ledger;
+pub mod ledgermerge;
 pub mod live_records;
 pub mod load_records;
 pub mod lock_view;

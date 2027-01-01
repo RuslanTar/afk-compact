@@ -1496,15 +1496,6 @@ fn documents() {
         .map(|i| wrap(&root, "integrity", &[&t.at(&format!("d{i}.md"))], &[]))
         .collect();
     calls.push(wrap(&root, "integrity", &[&t.at("none")], &[]));
-    let base = "## User constraints\n- U1 (2026-10-20) keep caf\u{e9}\n- U2 (2026-10-20) also\n\n## Decisions\n- D1 one\n- D2 two\n\n## Now\nx\n";
-    for draft in [
-        base,
-        "## User constraints\n- U1 (2026-10-20) keep caf\u{e9}\n\n## Decisions\n- D3 three\n",
-        "## User constraints\nnone\n\n## Now\nx\n",
-        "",
-    ] {
-        calls.push(wrap(&root, "ledger", &[base, draft], &[]));
-    }
     let n = same(&calls, &[], &t.0, &tree);
     for word in [
         "ok",
@@ -1521,6 +1512,188 @@ fn documents() {
         );
     }
     assert!(with(&n, &old) > 0, "no former name was read");
+}
+
+/// Every ledger text that the cases LG-* write, by case.
+fn ledger_texts() -> Vec<Vec<String>> {
+    const WALK: &str = r#"
+        use strict; use JSON::PP;
+        for my $d (sort glob("$ARGV[0]/LG-*")) {
+            open my $fh, '<', "$d/case.json" or die $!;
+            local $/;
+            my (@t, @q);
+            @q = (JSON::PP->new->utf8->decode(<$fh>));
+            while (@q) {
+                my $x = shift @q;
+                if (ref $x eq 'HASH') { unshift @q, map { $x->{$_} } sort keys %$x }
+                elsif (ref $x eq 'ARRAY') { unshift @q, @$x }
+                elsif (!ref $x && defined $x && $x =~ /^## (?:User constraints|Decisions)/m) { utf8::encode($x); push @t, unpack 'H*', $x }
+            }
+            print "@t\n" if @t;
+        }"#;
+    let o = Command::new("/usr/bin/perl")
+        .args(["-e", WALK])
+        .arg(repo().join("tests/helper/cases/skills"))
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{o:?}");
+    let text = |h: &str| {
+        let b = (0..h.len() / 2).map(|k| u8::from_str_radix(&h[2 * k..2 * k + 2], 16).unwrap());
+        String::from_utf8(b.collect()).unwrap()
+    };
+    let out = String::from_utf8(o.stdout).unwrap();
+    out.lines()
+        .map(|l| l.split(' ').map(text).collect())
+        .collect()
+}
+
+/// ledgermerge.pm whole: merge, verify, restore and the readers, on the texts of the cases, each against
+/// each of its case, and on ledgers put together from their lines.
+#[test]
+fn the_ledger_of_a_draft() {
+    let t = Tmp::new("ledger");
+    let tree = || {
+        t.clear();
+        t.dir("home");
+        t.dir("root");
+    };
+    let root = t.at("root");
+    let cases = ledger_texts();
+    assert!(cases.len() > 50, "{} cases with ledgers", cases.len());
+    let mut calls: Vec<Call> = Vec::new();
+    let mut ask = |base: Option<&str>, draft: &str, last: Option<&str>, copy: &str, bad: &str| {
+        let own = [base, Some(draft), last, Some(copy), Some(bad)];
+        let mut a = vec![Some(root.clone().into_bytes()), Some(b"ledger".to_vec())];
+        a.extend(own.iter().map(|o| o.map(|o| o.as_bytes().to_vec())));
+        a.push(Some(b"--".to_vec()));
+        calls.push(("wrap", a));
+    };
+    for l in &cases {
+        for (i, base) in l.iter().enumerate() {
+            for draft in l.iter().skip(i) {
+                ask(Some(base), draft, None, base, "");
+                // what a fault of the merge would leave out, put back by the second reader
+                ask(Some(base), draft, Some(draft), "", "");
+            }
+        }
+    }
+    // ledgers of mixed lines: one draft repeats, changes, ends and adds lines of its base
+    let mut pool: Vec<&str> = cases
+        .iter()
+        .flatten()
+        .flat_map(|t| t.lines())
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .collect();
+    pool.sort_unstable();
+    pool.dedup();
+    let mut seed = 0x9e37_79b9_7f4a_7c15_u64;
+    let mut below = move |n: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        usize::try_from(seed % n as u64).unwrap()
+    };
+    let heads = [
+        "## User constraints",
+        "## Approvals",
+        "## Decisions and do-not-re-raise",
+        "## Open questions",
+    ];
+    let odd = [
+        "- Superseded: U-1, U-2 by U-7 (2026-10-21 14:05 +0300)",
+        "- U-1, U-2: done \u{b7} U-3: partly, the docs are left",
+        "- D-1..3: see above",
+        "- U-4 and U-20 are about branches",
+        "  more of it, \u{201e}quoted\u{201c} here",
+        "- D-2, X-1: keep it \u{2014} because of U-1; Superseded: D-1 by D-2",
+        "```",
+        "",
+        "- U-3 \u{2014} status superseded by U-5",
+        "none",
+        "| U-2 | \"a row\" |",
+        "- U-9: ask \"do both \u{fb01}les\" \u{2014} status open",
+        "- U-0012: \"padded\"",
+        "1. X-1: rejected the cache \u{2014} it is stale",
+    ];
+    let mut copy = String::new();
+    for k in 0..400 {
+        let (mut base, mut draft) = (String::new(), String::new());
+        for h in heads {
+            let (in_base, in_draft) = (below(12) > 0, below(8) > 0);
+            for (on, to) in [(in_base, &mut base), (in_draft, &mut draft)] {
+                if on {
+                    to.push_str(h);
+                    to.push('\n');
+                }
+            }
+            for _ in 0..below(6) {
+                let l = if below(4) == 0 {
+                    odd[below(odd.len())].to_string()
+                } else {
+                    pool[below(pool.len())].to_string()
+                };
+                let n = below(10);
+                if n < 8 && in_base {
+                    base.push_str(&l);
+                    base.push('\n');
+                }
+                if in_draft && matches!(n, 0 | 1 | 2 | 8 | 9) {
+                    let id = ["U-1", "U-2", "D-1", "D-2", "X-1"][below(5)];
+                    let l = match below(6) {
+                        0 => l.replacen("U-1", id, 1),
+                        1 => l.replace('"', "\u{201c}"),
+                        2 => format!("{l}; Superseded: {id} by U-8"),
+                        3 => l.chars().take(l.chars().count() * 2 / 3).collect(),
+                        _ => l,
+                    };
+                    draft.push_str(&l);
+                    draft.push('\n');
+                }
+            }
+        }
+        let words: Vec<&str> = base.split_whitespace().filter(|w| w.len() > 5).collect();
+        let bad = if k % 3 == 0 && !words.is_empty() {
+            words[below(words.len())]
+        } else {
+            ""
+        };
+        let last = (k % 4 == 1).then_some(draft.as_str());
+        ask(Some(&base), &draft, last, &copy, bad);
+        if k % 50 == 0 {
+            ask(None, &draft, None, &base, bad);
+        }
+        copy = draft;
+    }
+    let latin: &[u8] =
+        b"## User constraints\n- U-1: \xabkeep caf\xe9\xbb \xb7 status open\n- U-2: \"two\"\n";
+    let other: &[u8] =
+        b"## User constraints\n- U-1: \"caf\xe9 stays\"\n- U-3: \xe2\x80\x9cthree\xe2\x80\x9d\n";
+    for (base, draft) in [(latin, other), (other, latin), (latin, b"## Now\nx\n")] {
+        let own: [&[u8]; 9] = [
+            root.as_bytes(),
+            b"ledger",
+            base,
+            draft,
+            draft,
+            latin,
+            b"\xe9",
+            b"--",
+            b"",
+        ];
+        calls.push(("wrap", own[..8].iter().map(|a| Some(a.to_vec())).collect()));
+    }
+    let n = same(&calls, &[], &t.0, &tree);
+    for word in [
+        "words kept: ",
+        "earlier text: ",
+        "withheld: ",
+        "; was: ",
+        "mark of ",
+        "superseded there",
+        "other words",
+    ] {
+        assert!(with(&n, word) > 0, "{word} was never met");
+    }
 }
 
 /// `wait` while time passes: both sides on a clock of the test's, where each sleep does the next thing

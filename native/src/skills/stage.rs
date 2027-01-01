@@ -9,6 +9,12 @@ use crate::corelib::{settings, util};
 use crate::jsonc::{PStr, Val};
 use std::collections::BTreeSet;
 
+/// The byte copy begin keeps of the file the unchanged ledger lines come from.
+pub const LEDGER_BASE: &str = "ledger-base.md";
+/// What publish has named before the save, one a line: the approvals left out, and the lines lost.
+pub const APPR_TOLD: &str = "approvals-told";
+pub const LOST_TOLD: &str = "ledger-lost";
+
 /// A stage, its settings.json and the context they give.
 pub struct Stage {
     pub dir: PStr,

@@ -210,7 +210,7 @@ fn next_at(re: &Pat, s: &PStr, pos: usize) -> Option<(crate::rx::Groups, usize)>
 }
 
 /// `"$k-" . (0 + $digits)`
-fn id(kind: &str, digits: &str) -> String {
+pub(super) fn id(kind: &str, digits: &str) -> String {
     format!(
         "{kind}-{}",
         jsonc::fmt_num(jsonc::perl_num_from_literal(digits))
@@ -526,7 +526,7 @@ fn superseded(l: &PStr) -> Option<Mark> {
 }
 
 /// `_text`: an entry's text without bullet, leading id, carry tags and check stamps; spaces folded.
-fn entry_text(l: &PStr, tag: &Option<Arc<Rx>>) -> PStr {
+pub(super) fn entry_text(l: &PStr, tag: &Option<Arc<Rx>>) -> PStr {
     let mut t = ENTRY_HEAD.cut_first(&norm_line(l).0);
     if let Some(tag) = tag {
         t = without(tag, &t);
@@ -544,7 +544,7 @@ fn entry_text(l: &PStr, tag: &Option<Arc<Rx>>) -> PStr {
 }
 
 /// `_words`: the words that tell one item from another.
-fn words(s: &PStr) -> HashSet<Vec<u8>> {
+pub(super) fn words(s: &PStr) -> HashSet<Vec<u8>> {
     let s = util::lc(s);
     let edge = |c: &u8| matches!(c, b'.' | b'/' | b'-');
     let mut out = HashSet::new();
@@ -585,7 +585,7 @@ fn quoted(t: &PStr) -> Option<PStr> {
 }
 
 /// `_identity`: the words that name the item: the first quoted text, else what is before a dash.
-fn identity(t: &PStr) -> HashSet<Vec<u8>> {
+pub(super) fn identity(t: &PStr) -> HashSet<Vec<u8>> {
     match (quoted(t), DASH.find(t).and_then(|g| g[0])) {
         (Some(q), _) => words(&q),
         (None, Some((at, _))) => words(&part(t, 0, at)),
@@ -594,7 +594,7 @@ fn identity(t: &PStr) -> HashSet<Vec<u8>> {
 }
 
 /// `_quote`
-fn quote(t: &PStr) -> Option<PStr> {
+pub(super) fn quote(t: &PStr) -> Option<PStr> {
     Some(SPACES.replace_all(&util::lc(&quoted(t)?), " "))
 }
 
@@ -633,7 +633,7 @@ fn form(t: &PStr) -> Form {
 }
 
 /// `_different_item`: two texts of one id name different items.
-fn different_item(p: &PStr, q: &PStr) -> bool {
+pub(super) fn different_item(p: &PStr, q: &PStr) -> bool {
     let (a, b) = (form(p), form(q));
     if a == Form::Status || b == Form::Status {
         return false;
@@ -715,7 +715,7 @@ pub struct Diff {
 }
 
 /// `_ord`: U before D before X, then by number; the ids of another chain's pointer line last.
-fn ord(id: &str) -> f64 {
+pub(super) fn ord(id: &str) -> f64 {
     let (far, own) = match id.split_once(':') {
         Some((_, own)) => (1e7, own),
         None => (0.0, id),

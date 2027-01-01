@@ -1,13 +1,16 @@
 //! `__test corelib`, package D1's skill functions: the Perl side is in tests/skills_rest_ref.pl. A list of
 //! texts is the answer of most: every string as text, a number too.
 
+use super::perl::{S, s};
 use super::sctx::Sctx;
 use super::store::{self, MANIFEST_COLS};
 use super::store_lists::{self as lists, Listed};
 use super::sutil::{glue, json_decode, str_at};
 use super::{core_calls, gitfacts, live, pins, stage, stamps, workfacts};
 use crate::corelib::evidence::Caps;
+use crate::corelib::ledgermerge;
 use crate::corelib::queue::Lane;
+use crate::corelib::rc::RunCtx;
 use crate::corelib::testcall::{Args, list, string};
 use crate::corelib::util;
 use crate::jsonc::{self, PStr, Val};
@@ -263,6 +266,63 @@ fn hits(l: &[super::core::Hit]) -> Tv {
     list(l, |h| Tv::Arr(vec![t(&h.rule), a(&h.class)]))
 }
 
+/// The ledger of a draft against its base: what merge, verify and restore say, then the other readers. `l`:
+/// the base, the draft, the written text (none: merge's), a summary copy, a word that may not be written.
+fn ledger(rc: &RunCtx, l: &[Option<PStr>; 5]) -> Tv {
+    let [base, draft, last, copy, bad] = l.clone().map(|x| x.map(S));
+    let (draft, copy) = (draft.unwrap_or_default(), copy.unwrap_or_default());
+    let o = core_calls::ledger_opts(rc);
+    let bad = |t: &S| bad.as_ref().is_some_and(|b| !b.is_empty() && t.has(b));
+    let file = s("prev.md");
+    let w = ledgermerge::With {
+        o: &o,
+        bad: &bad,
+        file: &file,
+        at: 7,
+    };
+    let m = ledgermerge::merge(base.as_ref(), &draft, &w);
+    let last = last.unwrap_or_else(|| m.text.clone());
+    let lost = ledgermerge::verify(base.as_ref(), &last, &m, &w);
+    let back = ledgermerge::restore(&last, &lost, &w);
+    let empty = S::default();
+    let was = base.as_ref().unwrap_or(&empty);
+    let d = core_calls::ledger_check(rc, was, &draft);
+    let words = |l: &[String]| list(l, |x| a(x));
+    let pairs = |l: &[(String, usize)]| list(l, |(i, n)| a(&format!("{i} {n}")));
+    Tv::Arr(vec![
+        t(&m.text.0),
+        words(&m.carried),
+        words(&m.words),
+        words(&m.retired),
+        words(&m.dropped),
+        words(&m.dropped_used),
+        words(&m.state),
+        list(&m.withheld, |h| a(&format!("{} {}", h.name, h.n))),
+        list(&m.renumbered, |(x, y)| a(&format!("{x} {y}"))),
+        pairs(&m.changed),
+        list(&m.unnumbered, |n| a(&n.to_string())),
+        list(&lost, |x| {
+            let head = format!("{} {} {}", x.name, x.n, u8::from(x.appr));
+            Tv::Arr(vec![a(&head), o_s(x.sec.as_ref()), t(&x.text.0)])
+        }),
+        t(&back.0),
+        pairs(&d.reused),
+        pairs(&d.changed),
+        words(&ledgermerge::ids(&draft, &o)),
+        words(&core_calls::ledger_ended(rc, &draft)),
+        words(&ledgermerge::in_copy(&copy, was, &draft, &o)),
+        t(&ledgermerge::unfold(&m.text, |f, n| {
+            (*f == "prev.md").then(|| was.lines().get(n.wrapping_sub(8)).cloned())?
+        })
+        .0
+        .upgraded()),
+    ])
+}
+
+fn o_s(p: Option<&S>) -> Tv {
+    o(p.map(|p| &p.0))
+}
+
 /// The wrappers of core.pm that need a context: the store root, the wrapper, its arguments, `--`,
 /// settings flags.
 fn wrapped(x: &Args) -> Result<Tv, Died> {
@@ -383,11 +443,7 @@ fn wrapped(x: &Args) -> Result<Tv, Died> {
             let r = core_calls::queue_call(&cmd, 5000);
             Tv::Arr(vec![n(r.rc), t(&r.out), n(u8::from(r.timed_out))])
         }
-        "ledger" => {
-            let (base, draft) = (at(0), at(1));
-            let d = core_calls::ledger_check(&c.rc, &base, &draft);
-            t(&core_calls::ledger_carry(&c.rc, &draft, &d))
-        }
+        "ledger" => ledger(&c.rc, &[arg(0), arg(1), arg(2), arg(3), arg(4)]),
         "integrity" => {
             let mut l = Vec::new();
             for on in [false, true] {
