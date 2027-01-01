@@ -1,0 +1,323 @@
+{
+ "id": "HT-SR-12 (risk: on Windows nothing is harmless unasked)",
+ "layer": "H",
+ "owner": "skills",
+ "note": "Perl only (STORE_HELPER), whose risk every Windows call gets: under Git Bash its path checks read C:/Users/me/notes.txt as a name below the work tree, found nothing there and called `cat` of it read-only. Until they read Windows paths, risk answers `none` to no command there, whatever its source: `ask (opaque)` with one line that says why, and the row says the same. STORE_TEST_OS stands in for Git Bash's Perl; without it the answers are as ever",
+ "env": {
+  "STORE_HELPER": "perl"
+ },
+ "now": "2026-11-08T12:00:00+03:00",
+ "tz": "Etc/GMT-3",
+ "steps": [
+  {
+   "name": "setup",
+   "setup": [
+    {
+     "repo": {
+      "commits": [
+       {
+        "files": {
+         "README.md": "seed\n",
+         "src/app.rb": "x = 1\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/repo"
+    },
+    {
+     "write": "$TMP/c/inside.txt",
+     "content": "cat src/app.rb"
+    },
+    {
+     "write": "$TMP/c/drive.txt",
+     "content": "cat C:/Users/me/notes.txt"
+    },
+    {
+     "write": "$TMP/c/write.txt",
+     "content": "cp src/app.rb D:/app.rb"
+    },
+    {
+     "write": "$TMP/c/push.txt",
+     "content": "git push origin main"
+    },
+    {
+     "write": "$TMP/c/list.txt",
+     "content": "ls src; git log -3"
+    }
+   ]
+  },
+  {
+   "name": "elsewhere a read in the work tree is read-only",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/inside.txt",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: none \\(read-only\\)$"
+    ]
+   }
+  },
+  {
+   "name": "elsewhere an own copy runs under the permission rules",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/write.txt",
+    "--cwd",
+    "$TMP/repo",
+    "--source",
+    "own"
+   ],
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: none \\(own\\)$"
+    ]
+   }
+  },
+  {
+   "name": "msys: inside asks",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/inside.txt",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "foreign",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "msys: list asks",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/list.txt",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "foreign",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "msys: drive asks",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/drive.txt",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "foreign",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "msys: inside, own asks",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/inside.txt",
+    "--cwd",
+    "$TMP/repo",
+    "--source",
+    "own"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "own",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "msys: write, own asks",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/write.txt",
+    "--cwd",
+    "$TMP/repo",
+    "--source",
+    "own"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "own",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "cygwin: drive asks",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/drive.txt",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "env": {
+    "STORE_TEST_OS": "cygwin"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "foreign",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "msys: what asks elsewhere keeps its classes",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/push.txt",
+    "--cwd",
+    "$TMP/repo"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(gate, outward, network, not-read-only\\)$"
+    ],
+    "stdout_lacks": [
+     "opaque",
+     "on Windows"
+    ]
+   }
+  }
+ ]
+}

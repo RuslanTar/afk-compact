@@ -47,7 +47,7 @@ package skills::risk;
 # foreign command ask (R-3: readonly_cmd_re refuses such a word); the class
 # patterns also match the unquoted, lower-cased form (_forms, R-4). The test/build
 # exemption ends on a $BUILD_DEF_RE change in the work tree or since the start HEAD.
-# This check is in code at all, as built.
+# This check is in code at all, as built. On Windows nothing is `none`: see _on_windows.
 # Source own (an own handoff or this session's summary, resume Rule 2): runs under the normal
 # permission rules, so only gate, outward, production and credential-value ask.
 use strict;
@@ -261,6 +261,10 @@ sub classify {
 
     my @classes = sort { $RANK{$a} <=> $RANK{$b} } grep { exists $RANK{$_} } keys %hit;
     @classes = grep { $OWN_ASKS{$_} } @classes if $source eq 'own';
+    if (!@classes && _on_windows()) {
+        return { result => 'ask', classes => ['opaque'], ids => [], why => undef,
+                 notes => ['on Windows this check cannot read every path yet, so a command that looks harmless asks too'] };
+    }
     if (!@classes) {
         my $why = $source eq 'own' ? 'own' : $why{recorded} ? 'recorded' : $why{'test-build'} ? 'test-build' : 'read-only';
         return { result => 'none', classes => [], ids => [], why => $why, notes => [] };
@@ -649,5 +653,10 @@ sub _protected_push {
     }
     return 0;
 }
+
+# 1 on Windows, by the platform or by util::os (STORE_TEST_OS can add it, never take it away). The path
+# checks above (_outside, _read_outside, _write_outside) read a path by its `/`: under Git Bash a word like
+# C:/x or \\server\x names nothing below the work tree, so a read there passed as read-only.
+sub _on_windows { return scalar grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os() }
 
 1;
