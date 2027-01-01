@@ -150,7 +150,7 @@ jobs:
       - name: Note the checkout's file times
         run: python3 -B tools/windows-ci --times-write tmp/golden-ci/files.mtime
       - name: Upload the records
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: golden-records
           path: tmp/golden-ci/
@@ -201,7 +201,7 @@ jobs:
           cp target/x86_64-pc-windows-gnu/release/store.exe ../tmp/windows-bin/store-windows-amd64.exe
           shasum -a 256 ../tmp/windows-bin/store-windows-amd64.exe
       - name: Upload the native build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-bin
           path: tmp/windows-bin/
@@ -452,7 +452,7 @@ jobs:
         run: ./tests/windows/probes/run-probes.ps1
       - name: Upload the probe logs
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: probes-git-bash-${{ matrix.git_bash }}
           path: tmp/probes/
