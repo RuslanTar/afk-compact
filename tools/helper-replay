@@ -1278,14 +1278,16 @@ class Replayer:
                     restored[k] = dict(restored[k], raw256=callrec.sha256(orig))
         return out
 
-    def placeholders(self, values):
+    def placeholders(self, values, by_perl=None):
         """The encoder for the actual outputs, as the converter encodes a record's blobs: with
         no $RUNNER_PID (a record has it in env values only), so a number in an output that
         happens to equal this process's pid stays a number. On Windows a native helper's path
         values are their W-PATH-1 form alone (replay_os.windows_values), the helper's whole
         output contract: the value's own backslash or mixed spelling (`C:\\T\\replay-1/home`, what
         the call's HOME holds) stays a difference. An MSYS helper's are the values as the call
-        got them, with every spelling windows_path_aliases gives (W-PATH-1's among them)."""
+        call got them, with every spelling windows_path_aliases gives (W-PATH-1's among them). by_perl (the
+        call's environment): a native helper on Windows handed the call to Perl, so each path may have
+        those spellings too (replay_os.tmp_spellings)"""
         values = {n: v for n, v in values.items() if n != "RUNNER_PID"}
         # tokens: the record's own token names, its scope tags ($SCOPE1, ...: 8 hex this replay
         # computed from its own paths, callrec.scope_tag) and its caches' marks ($MARK1, ...: 64
@@ -1295,7 +1297,9 @@ class Replayer:
             values = replay_os.windows_values(values, tokens)
         paths = [v for n, v in values.items() if n not in tokens]
         posix = self.msys_paths.spell(paths, count=True) if self.msys_paths is not None else {}
-        aliases = {n: path_aliases(v, self.msys, [posix[v]] if v in posix else ())
+        if by_perl is not None:
+            posix = {v: replay_os.tmp_spellings(v, [by_perl.get("TEMP"), tempfile.gettempdir()]) for v in paths}
+        aliases = {n: path_aliases(v, self.msys or by_perl is not None, posix[v] if by_perl is not None else [posix[v]] if v in posix else ())
                    for n, v in values.items() if n not in tokens}
         return callrec.Placeholders(values, aliases, tokens)
 
@@ -1715,6 +1719,11 @@ class Replayer:
             return "fail", ["refused by the home rule (tools/lib/isolate.py): " + "; ".join(why)]
         if _STOP.is_set():
             return "skip:stopped", ["the run was stopped by a signal"]
+        # who answers: a native helper says when it hands the call to Perl (native/src/seams.rs)
+        answer = None
+        if self.native and WINDOWS and env.get("STORE_TEST_MODE") == "1":
+            answer = os.path.join(self.work, "answer-" + os.urandom(8).hex())
+            env["STORE_TEST_ANSWER_OUT"] = answer
         # an MSYS helper's argv goes past the Windows command line, which its runtime would
         # parse again by Cygwin rules (replay_os.msys_argv); with it the case's PATH, which
         # Git's launcher would bury under its own folders (replay_os.msys_path_word)
@@ -1755,7 +1764,8 @@ class Replayer:
         times = {"start": t0, "ms": elapsed, "call_ms": info.get("call_ms"), "spawn_ms": info.get("spawn_ms"),
                  "restore_ms": restore_ms}
         untouched = self.live_untouched(live, restored)
-        ph = self.placeholders(values)
+        by_perl = answer is not None and replay_os.handed_over(answer)
+        ph = self.placeholders(values, env if by_perl else None)
         enc_s = [0.0]
 
         def enc(b):
@@ -1809,7 +1819,8 @@ class Replayer:
                     data = orig
                 plain = data
                 if self.native and WINDOWS and replay_os.pid_record(p):
-                    if replay_os.unmarked(p, data):
+                    # (Perl's own record has no mark: its pid is another program's word)
+                    if not by_perl and replay_os.unmarked(p, data):
                         actual["unmarked"].append(ent["path"])
                     plain = replay_os.drop_impl(data)
                 ent["sha"] = mem.put(plain if b"\0" in plain else enc(back(plain)))

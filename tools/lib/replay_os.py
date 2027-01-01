@@ -54,7 +54,8 @@ library only.
   JSON file or hook input invalid), in its walk of the post-state and in what the restore wrote,
   so a path below a root meets the recorded `$TMP/x` whatever separator Windows joins with; the
   env, argv and cwd get the values as they are. A native helper's output encodes back from that
-  form alone, its whole contract (the call's own `C:\\T\\replay-1/home` stays a difference). A
+  form alone, its whole contract (the call's own `C:\\T\\replay-1/home` stays a difference), unless it
+  says that it handed the call to Perl (handed_over): then the spellings below count, and no mark is owed. A
   helper under Git Bash's MSYS runtime (msys_helper: a cmd= helper run by bash.exe, sh.exe or
   another MSYS program, the Perl helper) may spell a path more ways, and each of those encodes
   back too: the value's own spelling, the backslash form, either drive-letter case,
@@ -169,6 +170,33 @@ def windows_path_aliases(b, msys=False, posix=()):
         if f != b and f not in out:
             out.append(f)
     return out
+
+
+def tmp_spellings(b, folders):
+    """[the `/tmp/...` names of the drive path b (bytes)] under Git Bash, whose /tmp is the temp folder that its first
+    process was given: one of folders."""
+    w, out = w_path_1(b.decode("utf-8", "surrogateescape")), []
+    for d in folders:
+        d = w_path_1(d).rstrip("/") if d else ""
+        if re.match(r"[A-Z]:/.", d) and _under(w, d):
+            out.append(("/tmp" + w[len(d):]).encode("utf-8", "surrogateescape"))
+    return out
+
+
+def handed_over(path):
+    """Whether the native helper's own file (STORE_TEST_ANSWER_OUT) says that Perl answers the call; it is removed, and
+    the launcher's note beside it."""
+    try:
+        with open(path, "rb") as f:
+            said = f.read()
+    except OSError:
+        return False
+    for p in (path, path + ".launcher"):
+        try:
+            os.unlink(p)
+        except OSError:
+            pass
+    return b"\nto perl" in said
 
 
 MSYS_DLL = "msys-2.0.dll"

@@ -812,6 +812,34 @@ class Replay(unittest.TestCase):
                 self.assertEqual((seen[0]["TEMP"], seen[0].get("TMPDIR")), (os.path.dirname(tmp), None))
             self.assertEqual(diffs, ["left in the temp folder beside $TMP: x.tmp"] if left else [])
 
+    def test_a_call_handed_to_perl(self):
+        # its paths may be spelt as Git Bash's Perl does, and its pid record has no mark; else both are differences
+        self.hr.WINDOWS = True
+        ro = self.hr.replay_os
+        for said, state in ((b"native\nto perl\n", "pass"), (b"native\n", "fail"), (None, "fail")):
+            def call(argv, stdin, env, cwd, said=said):
+                if said:
+                    with open(env["STORE_TEST_ANSWER_OUT"], "wb") as f:
+                        f.write(said)
+                with open(os.path.join(cwd, "x.lock"), "w") as f:
+                    f.write('{"host":"h","pid":7}\n')
+                os.chmod(os.path.join(cwd, "x.lock"), 0o600)
+                return 0, b"at /c/t/home\n", b""
+            self.hr.run_call = call
+            r = self.record()
+            r["stdout"] = {"sha": self.disk.put(b"at $TMP/home\n")}
+            r["post"]["changed"] = [fentry(self.disk, "$TMP/x.lock", b'{"host":"h","pid":7}\n')]
+            rp = self.replayer("--helper", "cmd=port")
+            # this Mac's folder stands for C:/t
+            with mock.patch.object(ro, "windows_path_aliases", lambda b, msys=False, posix=(): [b"/c/t"] if msys and b.endswith(b"/c7") else []):
+                r["tmp_name"] = "c7"
+                got, diffs = rp.replay("rec.json", r, self.blobs)
+            self.assertEqual(got, state, diffs)
+            self.assertEqual([x for x in os.listdir(rp.work) if x.startswith("answer")], [])
+        f = ro.tmp_spellings
+        self.assertEqual(f(rb"C:\t\r1\home", ["C:\\t\\r1", "C:\\t", None, "D:/x"]), [b"/tmp/home", b"/tmp/r1/home"])
+        self.assertEqual(f(b"C:/t2/x", ["C:\\t"]), [])
+
     def test_a_working_folder_too_long_for_windows(self):
         def call(argv, stdin, env, cwd):
             e = OSError(20, "The directory name is invalid")
