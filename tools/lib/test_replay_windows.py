@@ -1214,6 +1214,28 @@ class Replay(unittest.TestCase):
             self.assertEqual(rp.replay("rec.json", r, self.blobs)[0], "fail")
             self.assertEqual(rp.every[r["id"]] == [self.hr.NOTHING_DONE], one, rp.every)
 
+    def test_a_file_put_aside_and_written_anew(self):
+        # the old file keeps its time under its new name, whatever second that is in; one written there in its stead fails
+        for how, state in ((lambda p: os.rename(p, p + ".bad"), "pass"), (lambda p: open(p + ".bad", "w").close(), "fail")):
+            def call(argv, stdin, env, cwd, how=how):
+                p = os.path.join(cwd, "a.json")
+                how(p)
+                with open(p + ".new", "w") as f:
+                    f.write("{}")
+                os.chmod(p + ".new", 0o600)
+                os.chmod(p + ".bad", 0o600)
+                os.rename(p + ".new", p)
+                return 0, b"", b""
+            self.hr.run_call = call
+            r = self.record()
+            r["flags"]["mtime_exact"] = True
+            old = dict(fentry(self.disk, "$TMP/a.json", b""), ino=5, dev=1, mtime_rel=-0.5, raw256=self.hr.callrec.sha256(b""))
+            r["pre"].append(old)
+            r["post"]["changed"] = [dict(fentry(self.disk, "$TMP/a.json", b"{}"), ino=6, dev=1, mtime_rel=0.01),
+                                    dict(old, path="$TMP/a.json.bad")]
+            got, diffs = self.replayer("--helper", "cmd=port").replay("rec.json", r, self.blobs)
+            self.assertEqual(got, state, diffs)
+
     def test_shares_of_the_records(self):
         a = self.hr.parse(["--records", self.work, "--share", "2/3", "--procs", "1"])
         self.assertEqual((a.share, a.procs), ((2, 3), 1))

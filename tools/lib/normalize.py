@@ -665,7 +665,8 @@ class Side:
         rename keeps it, fraction and all), the source's inode and device (a rename keeps the
         file; the pre entry's numbers in a recording, what the restore wrote in a replay; on
         Windows st_ino is the NTFS file index, which MoveFileEx keeps), and the source's path no
-        longer there after the call. A file written fresh, a copy that left its source in place,
+        longer there after the call, or another file by then (a damaged auto.json put aside as
+        auto.json.bad, and a new one written). A file written fresh, a copy that left its source in place,
         and a copy that set its source's mtime and unlinked the source (a new inode) are no move:
         0.1.11 moves these files by one rename (plugver.pm's folder rename that keeps
         SessionStart's prune O(1), restart.pm's claim that only one claimer can win, the resume
@@ -681,7 +682,8 @@ class Side:
                                                 and b.get("dev") != e.get("dev")):
                 continue
             t = b.get(field)
-            if isinstance(t, (int, float)) and not isinstance(t, bool) and t == m and bk not in self.post_map:
+            if isinstance(t, (int, float)) and not isinstance(t, bool) and t == m \
+                    and (bk not in self.post_map or self.kept(bk) is False):
                 return True
         return False
 
