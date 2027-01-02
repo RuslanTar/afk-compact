@@ -325,17 +325,21 @@ fn stream(io: Io, std: u32, out: &mut Option<File>) -> Result<OwnedHandle> {
         }
         Io::Own => {
             // SAFETY: asks for one of this process's three handles; not ours to close.
-            let h = unsafe { GetStdHandle(std) };
-            if h.is_null() || h == INVALID_HANDLE_VALUE {
-                return null_device();
-            }
-            // a number left from a closed handle; any other failure is the start's
-            let closed = |e: &Error| e.raw_os_error() == Some(ERROR_INVALID_HANDLE as i32);
-            match inheritable(h) {
-                Err(e) if closed(&e) => null_device(),
-                h => h,
-            }
+            or_null(unsafe { GetStdHandle(std) }, inheritable)
         }
+    }
+}
+
+/// This process's own stream for a child, or the null device when there is none.
+fn or_null(h: HANDLE, copy: fn(HANDLE) -> Result<OwnedHandle>) -> Result<OwnedHandle> {
+    if h.is_null() || h == INVALID_HANDLE_VALUE {
+        return null_device();
+    }
+    // a number left from a closed handle; any other failure is the start's
+    let closed = |e: &Error| e.raw_os_error() == Some(ERROR_INVALID_HANDLE as i32);
+    match copy(h) {
+        Err(e) if closed(&e) => null_device(),
+        h => h,
     }
 }
 
@@ -725,5 +729,57 @@ mod tests {
 
     fn start_of(s: Start) -> Option<Fail> {
         start(s).err()
+    }
+
+    /// A stream that is there and cannot be copied fails the start; only a closed one is the null device.
+    #[test]
+    fn a_stream_that_cannot_be_copied_is_no_empty_one() {
+        let fails = |code: u32| {
+            let copy: fn(HANDLE) -> Result<OwnedHandle> = match code {
+                ERROR_INVALID_HANDLE => {
+                    |_| Err(Error::from_raw_os_error(ERROR_INVALID_HANDLE as i32))
+                }
+                _ => |_| Err(Error::from_raw_os_error(ERROR_NOT_ENOUGH_MEMORY as i32)),
+            };
+            let f = File::open(std::env::current_exe().unwrap()).unwrap();
+            or_null(raw(&f), copy).err().and_then(|e| e.raw_os_error())
+        };
+        assert_eq!(fails(ERROR_INVALID_HANDLE), None);
+        assert_eq!(
+            fails(ERROR_NOT_ENOUGH_MEMORY),
+            Some(ERROR_NOT_ENOUGH_MEMORY as i32)
+        );
+        assert!(or_null(std::ptr::null_mut(), inheritable).is_ok());
+        // no process has a handle of this number
+        assert!(or_null(0x7fff_fff0 as HANDLE, inheritable).is_ok());
+    }
+
+    /// This process, by a handle with these rights alone.
+    fn me(rights: u32) -> Kid {
+        use windows_sys::Win32::System::Threading::OpenProcess;
+        // SAFETY: both handles are checked and this function's own.
+        unsafe {
+            let p = OpenProcess(rights, 0, std::process::id());
+            let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
+            assert!(!p.is_null() && !job.is_null());
+            Kid {
+                process: OwnedHandle::from_raw_handle(p.cast()),
+                job: OwnedHandle::from_raw_handle(job.cast()),
+                out: None,
+            }
+        }
+    }
+
+    /// A wait that the system does not answer is not the file's fault, as a late end is.
+    #[test]
+    fn a_wait_that_fails_says_nothing_of_the_file() {
+        use windows_sys::Win32::System::Threading::{
+            PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
+        };
+        let end = || End::NEVER.sooner(20);
+        let kid = me(PROCESS_QUERY_LIMITED_INFORMATION);
+        assert!(matches!(kid.answers(end()), Ended::Unknown));
+        let kid = me(PROCESS_SYNCHRONIZE);
+        assert!(matches!(kid.answers(end()), Ended::Late));
     }
 }

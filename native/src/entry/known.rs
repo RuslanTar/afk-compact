@@ -55,6 +55,16 @@ pub fn native(env: &Env, name: &str, program: &str, script: Option<&str>) -> Nat
     }
 }
 
+/// What the end of the file's start says; `cut`: this call had less than the file's own time left.
+fn answer_of(ended: Ended, cut: bool) -> Answer {
+    match ended {
+        Ended::Code(ANSWER) => Answer::Good,
+        Ended::Code(_) => Answer::Bad,
+        Ended::Late if !cut => Answer::Bad,
+        Ended::Late | Ended::Unknown => Answer::Nobody,
+    }
+}
+
 impl Place {
     fn of(env: &Env, name: &str, file: &str) -> Option<Place> {
         let (top, state) = match paths::xdg(env) {
@@ -142,13 +152,11 @@ impl Native {
             Err(Fail::File(_)) => return Answer::Bad,
             Err(Fail::Here(_)) => return Answer::Nobody,
         };
-        match kid.answers(own) {
-            _ if sys::event_seen() => Answer::Nobody,
-            Ended::Code(ANSWER) => Answer::Good,
-            Ended::Code(_) => Answer::Bad,
-            Ended::Late if !cut => Answer::Bad,
-            Ended::Late | Ended::Unknown => Answer::Nobody,
+        let ended = kid.answers(own);
+        if sys::event_seen() {
+            return Answer::Nobody;
         }
+        answer_of(ended, cut)
     }
 
     /// The file is still the one this call looked at. Asked when the marker's folder is held, right before
@@ -230,4 +238,66 @@ fn plain_dir(p: &Path) -> bool {
 fn own_empty(p: &Path) -> Option<Metadata> {
     let m = std::fs::symlink_metadata(p).ok()?;
     (m.is_file() && !sys::is_link(&m) && m.len() == 0 && sys::owned(p)).then_some(m)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::windows::fs::FileTimesExt;
+
+    #[test]
+    fn only_the_files_own_end_is_an_answer() {
+        for cut in [false, true] {
+            assert!(matches!(answer_of(Ended::Code(64), cut), Answer::Good));
+            assert!(matches!(answer_of(Ended::Code(1), cut), Answer::Bad));
+            assert!(matches!(answer_of(Ended::Unknown, cut), Answer::Nobody));
+        }
+        assert!(matches!(answer_of(Ended::Late, false), Answer::Bad));
+        assert!(matches!(answer_of(Ended::Late, true), Answer::Nobody));
+    }
+
+    /// A file put in the other's place after this call looked at it, of its size and both its times: the
+    /// answer about the old one leaves no marker for the new one, and takes none of it away.
+    #[test]
+    fn a_marker_is_for_the_file_that_was_asked() {
+        let top = std::env::temp_dir().join(format!("entry-known-{}", std::process::id()));
+        let file = top.join("plug").join("n.exe");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let text = |p: &Path| p.to_string_lossy().into_owned();
+        let env = Env::of([("USERPROFILE".to_string(), text(&top))]);
+        let old = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+        let put = |words: &str| {
+            let new = file.with_extension("new");
+            std::fs::write(&new, words).unwrap();
+            let times = std::fs::FileTimes::new().set_modified(old).set_created(old);
+            let f = std::fs::OpenOptions::new().write(true).open(&new).unwrap();
+            f.set_times(times).unwrap();
+            drop(f);
+            std::fs::rename(&new, &file).unwrap();
+        };
+        let look = || native(&env, "name", &text(&file), None);
+        put("one");
+        let of_old = look();
+        let marker = of_old.place.as_ref().unwrap().marker();
+        if !sys::owned(&file) {
+            // an elevated account whose new files are its group's: no marker counts there at all (SEL-7)
+            eprintln!("skipped: this account does not own what it makes");
+            std::fs::remove_dir_all(&top).unwrap();
+            return;
+        }
+        put("two");
+        of_old.mark();
+        assert!(!marker.exists(), "the old one's answer marks the new one");
+        let of_new = look();
+        of_new.mark();
+        assert!(
+            marker.exists() && of_new.bad(),
+            "no marker for the file that was asked"
+        );
+        of_old.forget();
+        assert!(marker.exists(), "the old one's answer clears the new one");
+        of_new.forget();
+        assert!(!marker.exists());
+        std::fs::remove_dir_all(&top).unwrap();
+    }
 }
