@@ -439,7 +439,7 @@
     {"at": "plugin/helper/lib/sweep.pm:18,37", "has": ["$p =~ m{^/};"]},
     {"at": "plugin/helper/lib/measure.pm:219-220", "has": ["my $wt = $o{worktree} // $g->{toplevel};", "git::where($cwd"]},
     {"at": "plugin/helper/lib/git.pm:147,152", "has": ["util::posix_form($_)", "$top = $t if defined $t && $t =~ m{^/};"]},
-    {"at": "plugin/helper/lib/settings.pm:965-966", "has": ["util::root_form(util::to_bytes($x))"]},
+    {"at": "plugin/helper/lib/settings.pm:993-994", "has": ["util::root_form(util::to_bytes($x))"]},
     {"at": "plugin/helper/lib/skills/wait.pm:139,150", "has": ["$W->{cond_res}{$kind}", "$W->{guard_res}"]}
    ],
    "windows": [
@@ -458,7 +458,7 @@
     "rule": "this file's, not the base text's: the clause after the semicolon is the P-W3 answer; the rest is the base text's rule"
    },
    "also": [
-    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:341 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:229 was those lines; measure.pm:219-220 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:965-966)",
+    "a Windows replay-perl run (run A, group R1: 276 records) showed today's Perl under Git Bash failing W-PATH-2 and W-PATH-3: absoluteness is a leading / in every Perl test (skills/util.pm:506 abs_path, util.pm:341 clean_path, settings.pm's repo_roots, sweep.pm:18 and :37, git::where's toplevel; W-PATH-3's today), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling. These are accepted Perl-on-Windows limits by decision: no Perl change (the Windows helper is the native one), the records are classed Perl on Windows, and w_path_3.jsonl holds the port's vectors for the same inputs; W-PATH-2 does not read MSYS /c/ spellings unless state an MSYS Perl helper wrote comes into scope. The same class held R5's 8 extra git calls: git::where dropped a C:/ toplevel, so measure asked git::where again (BASELINE's measure.pm:229 was those lines; measure.pm:219-220 at 0.1.18). Since 0.1.12 (cf10401f) both read drive forms: git.pm:147 passes git's toplevel through util::posix_form before the m{^/} test at :152, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:993-994)",
     "the wait grammar (tests/contract/cli.json, wait.pm:139 and :150; FX-04) reads a drive path in every W-PATH-1 form: `X:` then `/` or `\\`, the verbatim `\\\\?\\X:` included (file:\\\\?\\C:\\x is a file condition, not a bad one), and a UNC path, which holds no colon, as any other path; one alternation and no lookahead, so the native helper reads it with a linear regex engine"
    ]
   },
@@ -468,13 +468,13 @@
    "status": "proposed",
    "waits_for": [],
    "tests": ["vector:w_path_3.jsonl", "vector:w_root_check.jsonl", "scenario:w-path-3-prune-protected"],
-   "today": "letter case is folded on every OS, for case-insensitive file systems such as macOS's default: a .planning component is a case-folded equality (roots.pm:104 root-in-planning, :140 repo-root-in-planning), and the .git check refuses any component that starts with .git in any case, so .github and .gitX are refused too (roots.pm:139 repo-root-in-git-dir; vector repo_check.jsonl's root docs/.gitX/h pins it); the other prefix checks compare bytes; absoluteness is a leading / in every Perl test (77 lines match m{^/} or m{\\A/} under plugin/helper at 0.1.18, and sweep.pm:22's m{^/.+}, the test of TMPDIR itself in _temp_root, so a drive-spelled TMPDIR is no temp root at all; among them skills/util.pm:506 abs_path, util.pm:341 clean_path, sweep.pm:18 and :37, and git.pm:152, which keeps git's toplevel only when it starts with /; since 0.1.12 git.pm:147 first reads it through util::posix_form, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:965-966), so a drive-form entry is read in its /c/ form under MSYS or Cygwin perl), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling (an accepted Perl-on-Windows limit, W-PATH-2's also); prune's protected-path compare (skills::prune::_text_parts) folds letter case only where the platform's file system folds it by default, darwin, msys, cygwin and MSWin32, as $^O says and never an environment value (_fold_os, skills/prune.pm:398, used at skills/prune.pm:413), so on Linux a protected /Data does not protect /data; it compares folders by device and inode, and a native Windows perl (MSWin32, whose stat gives inode 0) by text alone (_id, skills/prune.pm:434)",
+   "today": "letter case is folded on every OS, for case-insensitive file systems such as macOS's default: a .planning component is a case-folded equality (roots.pm:104 root-in-planning, :140 repo-root-in-planning), and the .git check refuses any component that starts with .git in any case, so .github and .gitX are refused too (roots.pm:139 repo-root-in-git-dir; vector repo_check.jsonl's root docs/.gitX/h pins it); the other prefix checks compare bytes; absoluteness is a leading / in every Perl test (77 lines match m{^/} or m{\\A/} under plugin/helper at 0.1.18, and sweep.pm:22's m{^/.+}, the test of TMPDIR itself in _temp_root, so a drive-spelled TMPDIR is no temp root at all; among them skills/util.pm:506 abs_path, util.pm:341 clean_path, sweep.pm:18 and :37, and git.pm:152, which keeps git's toplevel only when it starts with /; since 0.1.12 git.pm:147 first reads it through util::posix_form, so Git for Windows' C:/x toplevel is kept as /c/x, and repo_roots reads each entry through util::root_form (settings.pm:993-994), so a drive-form entry is read in its /c/ form under MSYS or Cygwin perl), so under Git Bash's MSYS Perl a C:\\ or C:/ path is joined to the cwd, dropped as invalid or compared unequal to its MSYS spelling (an accepted Perl-on-Windows limit, W-PATH-2's also); prune's protected-path compare (skills::prune::_text_parts) folds letter case only where the platform's file system folds it by default, darwin, msys, cygwin and MSWin32, as $^O says and never an environment value (_fold_os, skills/prune.pm:398, used at skills/prune.pm:413), so on Linux a protected /Data does not protect /data; it compares folders by device and inode, and a native Windows perl (MSWin32, whose stat gives inode 0) by text alone (_id, skills/prune.pm:434)",
    "src": [
     {"at": "plugin/helper/lib/roots.pm:104-104,140", "has": ["'.planning'"]},
     {"at": "plugin/helper/lib/roots.pm:139", "has": ["/^\\.git/i"]},
     {"at": "plugin/helper/lib/skills/util.pm:506", "has": ["unless $p =~ m{\\A/}"]},
     {"at": "plugin/helper/lib/util.pm:341", "has": ["if ($p !~ m{^/}) {"]},
-    {"at": "plugin/helper/lib/settings.pm:965-966", "has": ["my $p = util::root_form(util::to_bytes($x));", "if (!defined $p) { push @invalid, $x; next }"]},
+    {"at": "plugin/helper/lib/settings.pm:993-994", "has": ["my $p = util::root_form(util::to_bytes($x));", "if (!defined $p) { push @invalid, $x; next }"]},
     {
      "at": "plugin/helper/lib/sweep.pm:18,22,37",
      "has": ["return 0 unless defined $p && $p =~ m{^/};", "if (defined $t && $t =~ m{^/.+}) {", "return 0 unless defined $p && !ref $p && $p =~ m{^/};"]
@@ -523,10 +523,10 @@
    "status": "probed",
    "waits_for": ["P-W3", "P-W5"],
    "tests": ["probe:P-W3", "probe:P-W5", "case:missing-home-userprofile"],
-   "today": "util::home is $HOME, else getpwuid; settings use the account home from getpwuid on purpose",
+   "today": "util::home is $HOME, else getpwuid; settings use the account home from the system on purpose: getpwuid, and under MSYS or Cygwin perl, where that is $HOME, the profile folder in the machine's ProfileList (settings::_win_profile)",
    "src": [
     {"at": "plugin/helper/lib/util.pm:181", "has": ["sub home", "$ENV{HOME} // (getpwuid($<))[7]"]},
-    {"at": "plugin/helper/lib/settings.pm:308,325", "has": ["getpwuid"]},
+    {"at": "plugin/helper/lib/settings.pm:332", "has": ["getpwuid"]},
     {"at": "plugin/hooks/lib/platform.ts:85-88", "has": ["export function windowsHome", "home !== undefined && home !== ''"]}
    ],
    "windows": [],

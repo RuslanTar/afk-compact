@@ -40,13 +40,13 @@
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
 #   S2 sizes written inline (N * 1024, N * 1000, N << M, N ** M, 1_048_576): 77
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | wc -l
-#   S3 reader calls with a size argument, tail =>: 190
+#   S3 reader calls with a size argument, tail =>: 192
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | wc -l
 #   S4 a size variable compared with a 4+ digit literal (either side; hex, _ and exponent literals, $#a with 3+ digits) and 4+ digit repetition, splice and slice bounds: 42
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' plugin/helper | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | wc -l
 #   S5 calls of the file-local length wrappers (lint.pm _chars, queue-add.pl _bytes): 1
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '(?:^|[^\w$:>])(?:_chars|_bytes)\s*\(' plugin/helper/lib/skills/lint.pm plugin/helper/cmd/queue-add.pl | rg --no-config -v -e '^\s*#' | rg --no-config -v -e '(?:^|[^$@%&:>\w])(?:(?:substr|index|rindex|sysread|read|syswrite|sysseek|seek|blen|truncate)(?:\s*\(|\s+[$@]?\{?\w+\}?\s*,)|length\b)|\bskills::util::blen\s*\(|\b\w+::length\b|\b[A-Za-z0-9_]*(?:MAX|_max\b|_max_|max_|CAP\b|_cap\b|cap_|LIMIT|_limit|limit_)[A-Za-z0-9_]*\b|\b(?:max|cap|limit)\s*=>|\$/\s*=\s*\\\s*\d+|\b(?:un)?pack\s*\(?\s*[\x27\x22][^\x27\x22]*[Aa]\d+|%-?[0-9]*\.[0-9]+s' | rg --no-config -v -e '\d+\s*\*\s*10(?:24|00)\b|\b\d+\s*<<\s*\d+|\b\d+\s*\*\*\s*\d+|\b\d{1,3}(?:_\d{3})+\b' | rg --no-config -v -e '\b(?:read_file|read_tail|slurp|read_text|tail_rows|_shrink_json|_summary_texts|_excerpt)\s*\(|\bmeasure::cap\s*\(|\btail\s*=>' | rg --no-config -v -e '(?:\$\w+|@\w+|@\{\s*\$\w+\s*\}|\bscalar\s*\(?\s*@(?:\w+|\{\s*\$\w+\s*\})\s*\)?|\bkeys\s*\(?\s*%(?:\$?\w+|\{\s*\$\w+\s*\})\s*\)?)\s*(?:>=?|<=?|==|!=)\s*(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\b|\$#(?:\{\s*\$?\w+\s*\}|\w+)\s*(?:>=?|<=?|==|!=)\s*\d{3,}\b|\b(?:0[xX][0-9a-fA-F_]{3,}|\d[\d_]{3,}(?:\.\d+)?(?:[eE][+-]?\d+)?|\d[\d_]*(?:\.\d+)?[eE]\+?[3-9]\d*)\s*(?:>=?|<=?|==|!=)\s*(?:\$#?\w+|@\w+|\bscalar\b)|(?:^|[^\w$@%])x\s*\d{4,}\b|\bsplice\s*\(?\s*@\w+\s*,\s*\d{4,}\b|\.\.\s*\d{3,}\s*\]' | wc -l
-# Rows: 1852
+# Rows: 1854
 site	scan	sub	in	kind	measure	caps	size	numbers	hint	decision	code
 plugin/helper/cmd/cache.pl:18	S1	-	code	named,size	-	STDIN_MAX	1024 * 1024	1024	-		our $STDIN_MAX = 1024 * 1024;
 plugin/helper/cmd/cache.pl:33	S1	run	code	measure,named	read	STDIN_MAX	-	-	bytes		my $n = read(STDIN, $raw, $STDIN_MAX + 1) // 0;
@@ -1020,38 +1020,40 @@ plugin/helper/lib/settings.pm:138	S1	-	code	named	-	idle_handoff_near_limit	-	-	
 plugin/helper/lib/settings.pm:147	S1	-	code	named	-	evidence_total_max_mb	-	-	-		evidence_total_max_mb       => [qw(handoffs advanced)],
 plugin/helper/lib/settings.pm:180	S1	-	code	named	-	idle_handoff_near_limit	-	-	-		idle_handoff_near_limit => [qw(run skip-spend skip)],
 plugin/helper/lib/settings.pm:282	S1	_unset	code	measure	index	-	-	-	-		return 1 if !ref $v && ($v eq '' || index($v, '${user_config.') == 0);
-plugin/helper/lib/settings.pm:383	S3	former_name_keys	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(config_dir() . '/settings.json');
-plugin/helper/lib/settings.pm:390	S1	former_name_keys	code	measure	index	-	-	-	-		next unless grep { index($k, "$_\@") == 0 } @names;
-plugin/helper/lib/settings.pm:450	S1	load_source	code	measure	index	-	-	-	-		: !$inl && defined $c && index("$c/", "$p/") == 0 ? { kind => 'config', mkt => 'inline' }
-plugin/helper/lib/settings.pm:462	S2	_marketplace_of	code	size,reader	-	-	4 << 20, read_file:4 << 20	-	-		my $raw = util::read_file("$cfg/plugins/known_marketplaces.json", 4 << 20) // return undef;
-plugin/helper/lib/settings.pm:483	S1	_marketplace_of	code	measure	index	-	-	-	-		if ($lr ne '' && index("$real/", "$lr/") == 0) { $in = 1; last }
-plugin/helper/lib/settings.pm:488	S2	_marketplace_of	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		$inst //= util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // '';
-plugin/helper/lib/settings.pm:500	S2	_install_of_data	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		my $inst = util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // return undef;
-plugin/helper/lib/settings.pm:538	S3	options_source	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
-plugin/helper/lib/settings.pm:566	S3	config_key_info	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
-plugin/helper/lib/settings.pm:713	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		my $x = trim(lc($val{idle_handoff_near_limit} // 'run'));
-plugin/helper/lib/settings.pm:714	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		if ($x eq '') { $x = 'run'; $src{idle_handoff_near_limit} = 'default' }
-plugin/helper/lib/settings.pm:715	S1	resolve	string	named	-	idle_handoff_near_limit	-	-	-		if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
-plugin/helper/lib/settings.pm:716	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		$val{idle_handoff_near_limit} = $x;
-plugin/helper/lib/settings.pm:749	S1	-	string	named	-	max_auto_continues_per_hour,handoff_turn_max_tokens	-	-	-		our %WHOLE = map { $_ => 1 } qw(max_auto_continues_per_hour handoff_turn_max_tokens idle_handoff_min_tokens);
-plugin/helper/lib/settings.pm:830	S1	ticket	code	measure	substr	-	-	256	-		$s = substr($s, 0, 256);
-plugin/helper/lib/settings.pm:842	S1	ticket	code	measure	substr	-	-	-	-		my $id = defined $s1 ? substr($s, $s1, $e1 - $s1) : substr($s, $s0, $e0 - $s0);
-plugin/helper/lib/settings.pm:855	S1	-	code	named	-	EXTRA_MAX	-	-	-		our $EXTRA_MAX = 32;
-plugin/helper/lib/settings.pm:865	S1	secret_extra	code	named	-	EXTRA_MAX	-	-	-		if ($i >= $EXTRA_MAX || !defined $kind) { push @invalid, $n; next }
-plugin/helper/lib/settings.pm:868	S1	secret_extra	code	measure	length	-	-	200	-		if ($g =~ m{/} || length($g) > 200) { push @invalid, $n; next }
-plugin/helper/lib/settings.pm:958	S1	-	code	named	-	REPO_ROOTS_MAX	-	-	-		our $REPO_ROOTS_MAX = 64;
-plugin/helper/lib/settings.pm:963	S1	repo_roots	code	named	-	REPO_ROOTS_MAX	-	-	-		push @invalid, splice(@e, $REPO_ROOTS_MAX) if @e > $REPO_ROOTS_MAX;
-plugin/helper/lib/settings.pm:982	S1	-	code	named	-	ALLOW_MAX	-	-	-		our $ALLOW_MAX = 32;
-plugin/helper/lib/settings.pm:995	S1	relaunch	code	named	-	ALLOW_MAX	-	-	-		my $re = ($i < $ALLOW_MAX && $p =~ /^\^/) ? pattern_ok($p, $ALLOW_LEN) : undef;
-plugin/helper/lib/settings.pm:1024	S1	-	code	named	-	PROD_MAX	-	-	-		our $PROD_MAX = 32;
-plugin/helper/lib/settings.pm:1040	S1	pattern_ok	code	measure	length	-	-	-	-		return undef unless defined $p && !ref $p && $p ne '' && length($p) <= ($max // $PROD_LEN);
-plugin/helper/lib/settings.pm:1062	S1	prod	code	named	-	PROD_MAX	-	-	-		my $re = $i < $PROD_MAX ? pattern_ok($pats[$i]) : undef;
-plugin/helper/lib/settings.pm:1108	S1	-	code	named	-	PROTECTED_MAX	-	-	-		our $PROTECTED_MAX = 32;
-plugin/helper/lib/settings.pm:1117	S1	protected	code	named	-	PROTECTED_MAX	-	-	-		if ($i >= $PROTECTED_MAX || !_branch_glob_ok($g)) { push @invalid, { key => 'protected_branches', index => $i + 1 }; next }
-plugin/helper/lib/settings.pm:1130	S1	_branch_glob_ok	code	measure	length	-	-	-	-		return 0 if !defined $g || $g eq '' || $g eq '@' || length($g) > $PROTECTED_LEN;
-plugin/helper/lib/settings.pm:1191	S1	export_view	code	measure	index	-	-	-	-		: ($home ne '' && $home ne '/' && index(util::clean_path($p) . '/', util::to_bytes($home) . '/') == 0) ? 'custom-in-home'
-plugin/helper/lib/settings.pm:1255	S1	show_value	code	measure	length,substr	-	-	-	-		return length($s) > 40 ? substr($s, 0, 39) . '…' : $s;
-plugin/helper/lib/settings.pm:1399	S1	view	code	named	-	max =>	-	-	-		default => $default, min => $lo, max => $hi,
+plugin/helper/lib/settings.pm:346	S3	_win_profile	code	reader	-	-	read_file:(none)	-	-		my $comment = $proc eq '/proc' ? (getpwuid($<))[6] : util::read_file("$proc/self/gecos");
+plugin/helper/lib/settings.pm:348	S3	_win_profile	code	reader	-	-	read_file:(none)	-	-		my $v = util::read_file("$proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/$sid/ProfileImagePath");
+plugin/helper/lib/settings.pm:411	S3	former_name_keys	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file(config_dir() . '/settings.json');
+plugin/helper/lib/settings.pm:418	S1	former_name_keys	code	measure	index	-	-	-	-		next unless grep { index($k, "$_\@") == 0 } @names;
+plugin/helper/lib/settings.pm:478	S1	load_source	code	measure	index	-	-	-	-		: !$inl && defined $c && index("$c/", "$p/") == 0 ? { kind => 'config', mkt => 'inline' }
+plugin/helper/lib/settings.pm:490	S2	_marketplace_of	code	size,reader	-	-	4 << 20, read_file:4 << 20	-	-		my $raw = util::read_file("$cfg/plugins/known_marketplaces.json", 4 << 20) // return undef;
+plugin/helper/lib/settings.pm:511	S1	_marketplace_of	code	measure	index	-	-	-	-		if ($lr ne '' && index("$real/", "$lr/") == 0) { $in = 1; last }
+plugin/helper/lib/settings.pm:516	S2	_marketplace_of	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		$inst //= util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // '';
+plugin/helper/lib/settings.pm:528	S2	_install_of_data	code	size,reader	-	-	16 << 20, read_file:16 << 20	-	-		my $inst = util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // return undef;
+plugin/helper/lib/settings.pm:566	S3	options_source	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
+plugin/helper/lib/settings.pm:594	S3	config_key_info	code	reader	-	-	read_file:(none)	-	-		my $raw = util::read_file($file);
+plugin/helper/lib/settings.pm:741	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		my $x = trim(lc($val{idle_handoff_near_limit} // 'run'));
+plugin/helper/lib/settings.pm:742	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		if ($x eq '') { $x = 'run'; $src{idle_handoff_near_limit} = 'default' }
+plugin/helper/lib/settings.pm:743	S1	resolve	string	named	-	idle_handoff_near_limit	-	-	-		if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
+plugin/helper/lib/settings.pm:744	S1	resolve	code	named	-	idle_handoff_near_limit	-	-	-		$val{idle_handoff_near_limit} = $x;
+plugin/helper/lib/settings.pm:777	S1	-	string	named	-	max_auto_continues_per_hour,handoff_turn_max_tokens	-	-	-		our %WHOLE = map { $_ => 1 } qw(max_auto_continues_per_hour handoff_turn_max_tokens idle_handoff_min_tokens);
+plugin/helper/lib/settings.pm:858	S1	ticket	code	measure	substr	-	-	256	-		$s = substr($s, 0, 256);
+plugin/helper/lib/settings.pm:870	S1	ticket	code	measure	substr	-	-	-	-		my $id = defined $s1 ? substr($s, $s1, $e1 - $s1) : substr($s, $s0, $e0 - $s0);
+plugin/helper/lib/settings.pm:883	S1	-	code	named	-	EXTRA_MAX	-	-	-		our $EXTRA_MAX = 32;
+plugin/helper/lib/settings.pm:893	S1	secret_extra	code	named	-	EXTRA_MAX	-	-	-		if ($i >= $EXTRA_MAX || !defined $kind) { push @invalid, $n; next }
+plugin/helper/lib/settings.pm:896	S1	secret_extra	code	measure	length	-	-	200	-		if ($g =~ m{/} || length($g) > 200) { push @invalid, $n; next }
+plugin/helper/lib/settings.pm:986	S1	-	code	named	-	REPO_ROOTS_MAX	-	-	-		our $REPO_ROOTS_MAX = 64;
+plugin/helper/lib/settings.pm:991	S1	repo_roots	code	named	-	REPO_ROOTS_MAX	-	-	-		push @invalid, splice(@e, $REPO_ROOTS_MAX) if @e > $REPO_ROOTS_MAX;
+plugin/helper/lib/settings.pm:1010	S1	-	code	named	-	ALLOW_MAX	-	-	-		our $ALLOW_MAX = 32;
+plugin/helper/lib/settings.pm:1023	S1	relaunch	code	named	-	ALLOW_MAX	-	-	-		my $re = ($i < $ALLOW_MAX && $p =~ /^\^/) ? pattern_ok($p, $ALLOW_LEN) : undef;
+plugin/helper/lib/settings.pm:1052	S1	-	code	named	-	PROD_MAX	-	-	-		our $PROD_MAX = 32;
+plugin/helper/lib/settings.pm:1068	S1	pattern_ok	code	measure	length	-	-	-	-		return undef unless defined $p && !ref $p && $p ne '' && length($p) <= ($max // $PROD_LEN);
+plugin/helper/lib/settings.pm:1090	S1	prod	code	named	-	PROD_MAX	-	-	-		my $re = $i < $PROD_MAX ? pattern_ok($pats[$i]) : undef;
+plugin/helper/lib/settings.pm:1136	S1	-	code	named	-	PROTECTED_MAX	-	-	-		our $PROTECTED_MAX = 32;
+plugin/helper/lib/settings.pm:1145	S1	protected	code	named	-	PROTECTED_MAX	-	-	-		if ($i >= $PROTECTED_MAX || !_branch_glob_ok($g)) { push @invalid, { key => 'protected_branches', index => $i + 1 }; next }
+plugin/helper/lib/settings.pm:1158	S1	_branch_glob_ok	code	measure	length	-	-	-	-		return 0 if !defined $g || $g eq '' || $g eq '@' || length($g) > $PROTECTED_LEN;
+plugin/helper/lib/settings.pm:1219	S1	export_view	code	measure	index	-	-	-	-		: ($home ne '' && $home ne '/' && index(util::clean_path($p) . '/', util::to_bytes($home) . '/') == 0) ? 'custom-in-home'
+plugin/helper/lib/settings.pm:1283	S1	show_value	code	measure	length,substr	-	-	-	-		return length($s) > 40 ? substr($s, 0, 39) . '…' : $s;
+plugin/helper/lib/settings.pm:1427	S1	view	code	named	-	max =>	-	-	-		default => $default, min => $lo, max => $hi,
 plugin/helper/lib/settings_write.pm:49	S1	-	code	named	-	VALUE_MAX	-	4096	-		our $VALUE_MAX = 4096;      # bytes of one value
 plugin/helper/lib/settings_write.pm:50	S1	-	code	named	-	NUM_MAX	-	-	-		our $NUM_MAX = 1e15;        # larger numbers print as 1e+15, which the plugin does not read
 plugin/helper/lib/settings_write.pm:51	S1	-	code	named	-	LIST_MAX	-	-	-		our $LIST_MAX = 32;         # entries of a pattern list (the readers' own limit)

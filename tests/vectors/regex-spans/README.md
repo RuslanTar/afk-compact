@@ -60,7 +60,7 @@ flags. Paths are under `plugin/helper/lib/`.
 
 | Reading | Decoder | How the 75 strings come out | Flags |
 |---|---|---|---|
-| **core** (these goldens) | `spec::load` (`spec.pm:18`, `jsonc::decode`) | ASCII strings as bytes, `(?^:...)`; the 8 with a non-ASCII literal as characters, `(?^u:...)` | none (`spec.pm:39` `re`, `spec.pm:61` `secret_rules`, `settings.pm:1053-1056` prod classes) |
+| **core** (these goldens) | `spec::load` (`spec.pm:18`, `jsonc::decode`) | ASCII strings as bytes, `(?^:...)`; the 8 with a non-ASCII literal as characters, `(?^u:...)` | none (`spec.pm:39` `re`, `spec.pm:61` `secret_rules`, `settings.pm:1081-1084` prod classes) |
 | **skills** | `skills::spec::load` (`skills/spec.pm:12-21`, `skills::util::json_decode`, which runs `text()` on the whole file, `skills/util.pm:101`) | every string as characters, `(?^u:...)`: an ASCII pattern then uses Unicode rules on a byte string too (`\s` takes the bytes `A0` and `85`, `\w` and `\b` see the byte `E9` as a letter) | none, except `/i` on the outward classes (`skills/spec.pm:195`) |
 | **watch** | `watch::ctx::load_spec` (`watch/ctx.pm:273-278`, `watch::io::read_json_file`, `watch::json::decode`) | every string as bytes, `(?^:...)`: a non-ASCII literal is its UTF-8 bytes (`sentinel_re` is `^\xE2\x9F\xAA/plugin ...`), so it matches raw UTF-8 bytes and not decoded text | `watch::spec::regex` none; `watch::spec::classes` adds `/m` (`watch/spec.pm:44`, compiled at `watch/spec.pm:54`) |
 
@@ -79,7 +79,7 @@ it; none: no helper code compiles it):
 | `clutter_classes.*` (7) | - | `skills/spec.pm:181` for code-block, log-line, stack-line, hash-run (`skills/lint.pm:497,509,512`) | all 7, `/m` (`watch/shape.pm:368`) |
 | `outward_classes.*` (9) | - | `/i`, `skills/spec.pm:195` (`skills/jobs.pm:213`, `skills/measure_handoff.pm:222`, `skills/approvals.pm:485,512,663`); no flags, `skills/risk.pm:145` (`skills/risk.pm:143`) | `/m` (`watch/sweep.pm:481`) |
 | `private_path_classes.*` (4) | - | `skills/spec.pm:73` (`skills/lint.pm:302`) | - |
-| `prod_classes.prod-token` | `settings.pm:1056` (`settings.pm:1053`) | `skills/core.pm:562` (`skills/core.pm:557`) | - |
+| `prod_classes.prod-token` | `settings.pm:1084` (`settings.pm:1081`) | `skills/core.pm:562` (`skills/core.pm:557`) | - |
 | `time_re` | - | `skills/spec.pm:151` (`skills/lint.pm:214`) | `watch/spec.pm:54` (`watch/shape.pm:85`) |
 | `time_legacy_re` | - | - | `watch/spec.pm:54` (`watch/shape.pm:86`) |
 | `acuity_re` | `spec.pm:39` (`detect.pm:359`) | `skills/spec.pm:151` (`skills/lint.pm:485`) | - |
@@ -311,9 +311,9 @@ detect.pm:359 my $re = spec::has('acuity_re') ? spec::re('acuity_re') : do {
 detect.pm:422 my $re = spec::re('instr_marker_re');
 handoff_turn.pm:163 my $sre = eval { spec::re('sentinel_re') } or return 1;
 secrets.pm:107 return [ @{ spec::secret_rules() }, @x ];
-settings.pm:1053 my @shipped = spec::has('prod_classes') ?
-settings.pm:1053-1056 my @shipped = spec::has('prod_classes') ? ... my $re = eval { qr/$c->{re}/ } or next;
-settings.pm:1056 my $re = eval { qr/$c->{re}/ } or next;
+settings.pm:1081 my @shipped = spec::has('prod_classes') ?
+settings.pm:1081-1084 my @shipped = spec::has('prod_classes') ? ... my $re = eval { qr/$c->{re}/ } or next;
+settings.pm:1084 my $re = eval { qr/$c->{re}/ } or next;
 skills/approvals.pm:292 my $re = skills::spec::regex_at('approval_re') or return undef;
 skills/approvals.pm:306 my $re = skills::spec::regex_at('approval_context_re') or
 skills/approvals.pm:485 for my $set ([ map { $_->{re} } @{ (eval {

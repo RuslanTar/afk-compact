@@ -369,20 +369,20 @@ plugin/helper/lib/sessions.pm:301	S1	count_fresh	code	stat	yes	-	-		my @a = stat
 plugin/helper/lib/sessions.pm:302	S1	count_fresh	code	stat	yes	-	-		my @b = stat $tpath;
 plugin/helper/lib/sessions.pm:417	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless defined $p && !ref $p && -f $p && !-l $p;
 plugin/helper/lib/sessions.pm:437	S1	first_row	code	-f,-l	yes,no	expr,expr	W-FS-4		next unless -f $f && !-l $f;
-plugin/helper/lib/settings.pm:328	S1	consent_dir	code	-f	yes	expr	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
-plugin/helper/lib/settings.pm:339	S1	config_dir_other	code	real_path,real_path	resolves,resolves	-,-	W-FS-4		my ($rc, $rh) = (util::real_path($cd), util::real_path($home));
-plugin/helper/lib/settings.pm:341	S1	config_dir_other	code	stat	yes	-	-		my @a = stat $cd;
-plugin/helper/lib/settings.pm:342	S1	config_dir_other	code	stat	yes	-	-		my @b = stat $home;
-plugin/helper/lib/settings.pm:363	S1	same_settings_file	code	-f,-f	yes,yes	expr,expr	-		return 0 unless -f $a && -f $b;
-plugin/helper/lib/settings.pm:365	S1	same_settings_file	code	abs_path,abs_path	resolves,resolves	-,-	W-FS-4		my ($ra, $rb) = (Cwd::abs_path($a), Cwd::abs_path($b));
-plugin/helper/lib/settings.pm:367	S1	same_settings_file	code	stat	yes	-	-		my @x = stat $a;
-plugin/helper/lib/settings.pm:368	S1	same_settings_file	code	stat	yes	-	-		my @y = stat $b;
-plugin/helper/lib/settings.pm:465	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($root) // return undef;
-plugin/helper/lib/settings.pm:481	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $lr = util::real_path($l) // next;
-plugin/helper/lib/settings.pm:537	S1	options_source	code	-e	yes	expr	-		my %o = (file => $file, exists => (-e util::fsb($file) ? 1 : 0), json => 0, key => undef, candidates => [], ambiguous => 0);
-plugin/helper/lib/settings.pm:568	S1	config_key_info	code	-e,-l	yes,no	expr,expr	W-FS-4		return { state => 'unreadable', key => undef } if -e $file || -l $file;
-plugin/helper/lib/settings.pm:967	S1	repo_roots	code	-d	yes	expr	-		if (!-d $p) { push @stale, $x; next }
-plugin/helper/lib/settings.pm:968	S1	repo_roots	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // $p;
+plugin/helper/lib/settings.pm:356	S1	consent_dir	code	-f	yes	expr	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
+plugin/helper/lib/settings.pm:367	S1	config_dir_other	code	real_path,real_path	resolves,resolves	-,-	W-FS-4		my ($rc, $rh) = (util::real_path($cd), util::real_path($home));
+plugin/helper/lib/settings.pm:369	S1	config_dir_other	code	stat	yes	-	-		my @a = stat $cd;
+plugin/helper/lib/settings.pm:370	S1	config_dir_other	code	stat	yes	-	-		my @b = stat $home;
+plugin/helper/lib/settings.pm:391	S1	same_settings_file	code	-f,-f	yes,yes	expr,expr	-		return 0 unless -f $a && -f $b;
+plugin/helper/lib/settings.pm:393	S1	same_settings_file	code	abs_path,abs_path	resolves,resolves	-,-	W-FS-4		my ($ra, $rb) = (Cwd::abs_path($a), Cwd::abs_path($b));
+plugin/helper/lib/settings.pm:395	S1	same_settings_file	code	stat	yes	-	-		my @x = stat $a;
+plugin/helper/lib/settings.pm:396	S1	same_settings_file	code	stat	yes	-	-		my @y = stat $b;
+plugin/helper/lib/settings.pm:493	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($root) // return undef;
+plugin/helper/lib/settings.pm:509	S1	_marketplace_of	code	real_path	resolves	-	W-FS-4		my $lr = util::real_path($l) // next;
+plugin/helper/lib/settings.pm:565	S1	options_source	code	-e	yes	expr	-		my %o = (file => $file, exists => (-e util::fsb($file) ? 1 : 0), json => 0, key => undef, candidates => [], ambiguous => 0);
+plugin/helper/lib/settings.pm:596	S1	config_key_info	code	-e,-l	yes,no	expr,expr	W-FS-4		return { state => 'unreadable', key => undef } if -e $file || -l $file;
+plugin/helper/lib/settings.pm:995	S1	repo_roots	code	-d	yes	expr	-		if (!-d $p) { push @stale, $x; next }
+plugin/helper/lib/settings.pm:996	S1	repo_roots	code	real_path	resolves	-	W-FS-4		my $real = util::real_path($p) // $p;
 plugin/helper/lib/settings_write.pm:451	S1	plugin_key	code	abs_path	resolves	-	W-FS-4		my $root = Cwd::abs_path(ctx::root() // '') // '';
 plugin/helper/lib/settings_write.pm:452	S1	plugin_key	code	abs_path	resolves	-	W-FS-4		my $cache = Cwd::abs_path(settings::config_dir() . '/plugins/cache');
 plugin/helper/lib/settings_write.pm:486	S1	_real	code	abs_path	resolves	-	W-FS-4		sub _real { my ($f) = @_; return Cwd::abs_path(util::fsb($f)) // $f }
