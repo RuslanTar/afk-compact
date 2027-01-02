@@ -1292,13 +1292,17 @@ fn a_resume_arms_its_block_before_it_waits() {
     in_time(&w, &c, |r| not_armed(r, "asked-git"));
 }
 
-/// The session's earlier process has its record still when a resume first looks, and ends while that waits for
-/// git: the block is laid ready at the second look. While it lives the block stays its own. Both as in Perl.
+/// A resume looks at the waiting block once more when git has answered, in Perl's place, whatever it found at
+/// first. While it waits, the session's earlier process ends, or writes its block and ends, or a newer block
+/// comes after the first was laid ready. While the earlier process lives the block stays its own.
 #[test]
-fn a_resume_looks_again_when_the_earlier_process_ended() {
+fn a_resume_looks_again_after_git() {
     let w = world("startleaves");
-    let leaves = "[ ! -e \"$HOME/leaves\" ] || mv \"$HOME/leaves\" \"$LEFT\"";
-    program(&w, "git", &format!("{leaves}\n{SLOW_GIT}"));
+    let moved = |from: &str, to: &str| {
+        format!("[ ! -e \"$HOME/{from}\" ] || mv \"$HOME/{from}\" \"${to}\"")
+    };
+    let meanwhile = [moved("writes", "WAITS"), moved("leaves", "LEFT")].join("\n");
+    program(&w, "git", &format!("{meanwhile}\n{SLOW_GIT}"));
     let own = |kind: &str| format!("{PIDS}/999999-1792400000.{kind}-{}.json", &SID[..8]);
     let body = |more: &str| {
         format!(
@@ -1306,17 +1310,32 @@ fn a_resume_looks_again_when_the_earlier_process_ended() {
             ago(60.0)
         )
     };
+    let file = at("/resume-pending.json");
     let path = format!("{}:/usr/bin:/bin", w.at("bin"));
     let s = env(start("\"resume\"", ",\"cwd\":\"/\""), "PATH", &path);
     let s = env(env(s, "GIT_S", "0"), "LEFT", &w.at(&own("ended")));
-    let c = |n: &str| {
-        let c = pending(scanned(Case::new(n)));
-        c.file(&own("live"), body("\"host\":\"h\"")).step(s.clone())
-    };
-    let ends = c("it ends").file("home/leaves", body("\"reason\":\"logout\""));
-    let ran = w.same(&[ends, c("it lives")]);
-    assert_eq!(not_armed(&ran[0], "asked-git"), None);
-    assert_eq!(text(&ran[1][0].1, "/resume-pending.json"), waiting());
+    let s = env(s, "WAITS", &w.at(&file));
+    let c = |n: &str| scanned(Case::new(n)).step(s.clone());
+    // with no host: such a record is live on every machine until its `ended-` twin is there
+    let lives = |c: Case| c.file(&own("live"), body("\"source\":\"startup\""));
+    let ends = |c: Case| lives(c).file("home/leaves", body("\"reason\":\"logout\""));
+    let writes = |c: Case, n: &str| c.file("home/writes", waiting().replace(N1, n));
+    let settled = waiting().replace("\"pending\"", "\"settled\"");
+    let writes_first = c("it writes its first block and ends").dir(&at(""));
+    let writes_anew = c("it writes a block after a settled one and ends").file(&file, settled);
+    let ran = w.same(&[
+        ends(pending(c("it ends"))),
+        writes(ends(writes_first), N1),
+        writes(ends(writes_anew), N1),
+        lives(pending(c("it lives"))),
+        writes(pending(c("a newer block")), N2),
+    ]);
+    for r in &ran[..3] {
+        assert_eq!(not_armed(r, "asked-git"), None);
+    }
+    assert_eq!(text(&ran[3][0].1, "/resume-pending.json"), waiting());
+    let newer = text(&ran[4][0].1, "/resume-armed.json");
+    assert_eq!(newer, waiting().replace(N1, N2));
 }
 
 /// `xcode-select` with so many seconds of sleep.
@@ -1755,8 +1774,8 @@ const SLOW_LAST_GIT: &str = "case \" $* \" in
 *) echo >\"$HOME/asked-last\"; sleep \"$LAST_S\"; printf '%s\\n/r\\n' \"$HOME/g\" ;;
 esac";
 
-/// A merge is never left out in silence because the hook's limit cut that call. One that took all of git's own
-/// time says nothing, as in Perl.
+/// A merge is never left out in silence because the hook's limit cut that call. One that got less time and
+/// still answered is no cut one. One that took all of git's own time says nothing, as in Perl.
 #[test]
 fn a_cut_look_for_a_merge_is_told() {
     let w = world("startmerge");
@@ -1767,16 +1786,18 @@ fn a_cut_look_for_a_merge_is_told() {
         let c = scanned(Case::new(n)).file("home/g/MERGE_HEAD", "7\n");
         rec(c, N1, 5.0, more)
     };
-    for (name, more, words) in [
-        ("ours", &ours, "git: not measured (timeout)"),
+    for (name, more, secs, words) in [
+        ("ours", &ours, "1.6", "git: not measured (timeout)"),
+        ("an answer in less time", &ours, "0", "merge in"),
         (
             "native",
             &native_rec(),
+            "1.6",
             "Not measured (out of time): whether a merge or rebase is in progress.",
         ),
     ] {
-        // 1.2 s are left for the waits
-        let s = env(supervised(&w, "2.2", compact_start()), "LAST_S", "1.6");
+        // 1.2 s are left for the waits, less than git's own 2
+        let s = env(supervised(&w, "2.2", compact_start()), "LAST_S", secs);
         in_time(&w, &c(name, more).step(s), |r| {
             let out = String::from_utf8_lossy(&r[0].0.1);
             let asked = !text(&r[0].1, "home/asked-last").is_empty();
