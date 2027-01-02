@@ -32,6 +32,10 @@ pub trait Git {
     fn available(&self) -> bool;
     /// git::cmd; None when git is unavailable. `out` is the bytes git printed.
     fn call(&self, c: &Call) -> Option<Outcome>;
+    /// `call`, and whether it ran out of a time that was less than it asked for (hook/limit.rs).
+    fn call_cut(&self, c: &Call) -> (Option<Outcome>, bool) {
+        (self.call(c), false)
+    }
 }
 
 /// The machine's git.
@@ -412,14 +416,13 @@ pub fn measure(git: &dyn Git, cwd: Option<&[u8]>, budget_ms: Option<i64>) -> Mea
     let Some(cwd) = cwd.filter(|c| fs::path(c).is_dir()) else {
         return at_once(Status::NotGit);
     };
-    let call = |args: &[&str]| {
-        git.call(&Call {
-            cwd: cwd.to_vec(),
-            args: words(args),
-            stdin: None,
-            timeout_ms: left(),
-        })
+    let asked = |args: &[&str]| Call {
+        cwd: cwd.to_vec(),
+        args: words(args),
+        stdin: None,
+        timeout_ms: left(),
     };
+    let call = |args: &[&str]| git.call(&asked(args));
     let Some(r) = call(&[
         "status",
         "--porcelain=v1",
@@ -462,12 +465,11 @@ pub fn measure(git: &dyn Git, cwd: Option<&[u8]>, budget_ms: Option<i64>) -> Mea
     };
     let head = h.filter(|h| h.exit == 0).and_then(|h| word(&h.out));
     // one call for the git folder and the work tree's top, so no caller asks for them again
-    let ms = left() as i64;
-    let less = limit::within(ms) < ms;
-    let dirs = call(&["rev-parse", "--absolute-git-dir", "--show-toplevel"]);
+    let dirs = asked(&["rev-parse", "--absolute-git-dir", "--show-toplevel"]);
+    let (dirs, cut) = git.call_cut(&dirs);
     // Perl says nothing of an operation when this call took all its time; one that a session start's limit
-    // (hook/limit.rs) cut is told, as Perl would have had its answer
-    if less && dirs.as_ref().is_some_and(|d| d.timed_out) {
+    // cut is told, as Perl would have had its answer
+    if cut {
         return ends(Status::Timeout);
     }
     let (mut op, mut toplevel) = (None, None);
@@ -497,5 +499,41 @@ pub fn measure(git: &dyn Git, cwd: Option<&[u8]>, budget_ms: Option<i64>) -> Mea
         op,
         toplevel,
         ms: timefmt::clock_ms() - t0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A git whose last call runs out of time; `.0`: of less time than it asked for.
+    struct Late(bool);
+
+    impl Git for Late {
+        fn available(&self) -> bool {
+            true
+        }
+
+        fn call(&self, c: &Call) -> Option<Outcome> {
+            let last = c.args.iter().any(|a| a == b"--absolute-git-dir");
+            Some(Outcome {
+                exit: if last { -1 } else { 0 },
+                out: if last { vec![] } else { b"## main\n".to_vec() },
+                timed_out: last,
+                ms: 0,
+                started: true,
+            })
+        }
+
+        fn call_cut(&self, c: &Call) -> (Option<Outcome>, bool) {
+            (self.call(c), self.0)
+        }
+    }
+
+    /// Who gave the call its time says whether it was cut, not a second look at the clock.
+    #[test]
+    fn a_cut_last_call_is_a_timeout() {
+        let of = |cut: bool| measure(&Late(cut), Some(b"/"), Some(60_000)).status;
+        assert_eq!((of(true), of(false)), (Status::Timeout, Status::Ok));
     }
 }
