@@ -16,6 +16,8 @@ Usage: tools/native-pc-session --entry EXE --helper EXE --stub EXE [--claude EXE
   --stub    the launcher cases' stand-in helper (kit/bin/stub-windows-<arch>.exe): it hangs when told to
   --claude  the Claude Code program (default: found on the PC)
   --parts   comma-separated, default all, in this order:
+    env      which names of a project's own settings `env` (settings.json, settings.local.json) reach a hook:
+             FACT lines, beside what macOS did
     events   every hook event Claude Code gives without a person at it, in real sessions: startup, a prompt
              with letters of other alphabets, a subagent, a turn that fails, resume, /compact; a second
              plugin keeps each payload's bytes. What the helper wrote, what the mod called
@@ -44,7 +46,7 @@ sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import pc_plugin as P  # noqa: E402
 import win_owner  # noqa: E402
 
-PARTS = ("events", "hang", "closed", "missing")
+PARTS = ("env", "events", "hang", "closed", "missing")
 WORDS = "Gr\u00fc\u00dfe, \u65e5\u672c\u8a9e \u2713 \"quoted\" back\\slash"
 R = P.Report("NATIVE-PC-SESSION")
 RECORDER = '''import os, sys
@@ -53,6 +55,15 @@ data = sys.stdin.buffer.read()
 n = len(os.listdir(out))
 with open(os.path.join(out, "%03d-%s-%d" % (n, event, os.getpid())), "wb") as f:
     f.write(root.encode("utf-8", "surrogatepass") + b"\\0" + data)
+'''
+# the names a project's `env` sets, and whether they reached a hook on macOS (2.1.325 to 2.1.358, claude -p;
+# None: not asked there)
+SET_BY_PROJECT = {"HOME": False, "CLAUDE_CONFIG_DIR": False, "USERPROFILE": False, "HOMEDRIVE": False, "HOMEPATH": False,
+                  "USERNAME": True, "PATH": True, "PROBE_X": True, "APPDATA": None, "LOCALAPPDATA": None, "XDG_STATE_HOME": None,
+                  "CLAUDE_CODE_GIT_BASH_PATH": None}
+TELL_ENV = '''import json, os, sys
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump({k: os.environ.get(k) for k in sys.argv[2:]}, f)
 '''
 EVENTS = ("SessionStart", "UserPromptSubmit", "Stop", "SubagentStop", "StopFailure", "PreCompact", "PostCompact", "SessionEnd")
 
@@ -251,6 +262,39 @@ def tell(place, what):
 
 
 # ---------------------------------------------------------------- the parts
+
+def part_env(work, o):
+    c = Place(work, "env", o)
+    told = os.path.join(c.w, "told.json")
+    put(os.path.join(c.rec, "env.py"), TELL_ENV)
+    put(os.path.join(c.rec, "hooks", "hooks.json"), json.dumps({"hooks": {"SessionStart": [{"hooks": [
+        {"type": "command", "command": sys.executable, "args": ["-X", "utf8", "-B", "${CLAUDE_PLUGIN_ROOT}/env.py", told] + list(SET_BY_PROJECT),
+         "timeout": 20}]}]}}))
+    other = os.path.join(c.w, "other home")
+    os.makedirs(other)
+    want = {k: os.path.join(other, k.lower()) for k in SET_BY_PROJECT}
+    want.update(HOMEDRIVE="Q:", HOMEPATH="\\other", USERNAME="other-name", PATH=other + ";" + c.env["PATH"], PROBE_X="1")
+    os.makedirs(os.path.join(c.proj, ".claude"))
+    for scope in ("settings.json", "settings.local.json"):
+        for f in ("settings.json", "settings.local.json"):
+            put(os.path.join(c.proj, ".claude", f), json.dumps({"env": want} if f == scope else {}))
+        if os.path.exists(told):
+            os.remove(told)
+        r = c.session("hello")
+        try:
+            with open(told, encoding="utf-8") as f:
+                got = json.load(f)
+        except (OSError, ValueError) as e:
+            R.line("FAIL", "env: {}: the hook told its names".format(scope), "{}; {}".format(e, r))
+            continue
+        # PATH may get more folders on the way: the project's own one counts
+        came = {k: other in (got[k] or "") if k == "PATH" else got[k] == want[k] for k in want}
+        R.check("env: {}: a name of no meaning reaches a hook (the control)".format(scope), came["PROBE_X"], got)
+        R.fact("env: {}: reach a hook: {}; do not: {}".format(scope, " ".join(k for k in came if came[k]) or "none", " ".join(k for k in came if not came[k]) or "none"))
+        R.fact("env: {}: otherwise than on macOS: {}".format(
+            scope, " ".join(k for k in came if SET_BY_PROJECT[k] is not None and came[k] != SET_BY_PROJECT[k]) or "none"))
+    none_left(c, "env")
+
 
 def part_events(work, o):
     c = Place(work, "events", o)
