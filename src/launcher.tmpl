@@ -155,6 +155,85 @@ store_given=$root
 if [ "$store_windows_routed" = 1 ] && [ -e /proc/cygdrive ]; then
   store_given=$(cygpath -m "$root" 2>/dev/null) && [ -n "$store_given" ] || store_given=$root
 fi
+# @routed-begin
+
+# The paths among a call's words, as Git Bash's Perl takes them (CMD-3 in tests/launcher/SPEC.md): C:/x as
+# /c/x in the operands that the command line names as paths, never in a text. It is the rule of
+# native/src/entry/border.rs, whose tests hold these lists to its own, and tests/launcher/path-operands.tsv
+# to both.
+# store_turn <path>: the path in store_p, one with a drive as /c/x, a share's with its slashes.
+store_turn() {
+  store_p=$1 store_bs='\'
+  case $1 in
+    '\\?\UNC\'*) store_p=$store_bs$store_bs${1#????????} ;;
+    '\\?\'[A-Za-z]:*) store_p=${1#????} ;;
+    [\\/][\\/]* | [A-Za-z]:[\\/]*) ;;
+    *) return 0 ;;
+  esac
+  store_q=
+  while :; do
+    case $store_p in *'\'*) ;; *) break ;; esac
+    store_q=$store_q${store_p%%"$store_bs"*}/
+    store_p=${store_p#*"$store_bs"}
+  done
+  store_p=$store_q$store_p
+  case $store_p in [A-Za-z]:/*) ;; *) return 0 ;; esac
+  store_q=${store_p%%:*}
+  for store_c in aA bB cC dD eE fF gG hH iI jJ kK lL mM nN oO pP qQ rR sS tT uU vV wW xX yY zZ; do
+    [ "$store_q" != "${store_c#?}" ] || store_q=${store_c%?}
+  done
+  store_p=/$store_q${store_p#?:}
+}
+# store_in <list> <word>: status 0 when the list, its words between blanks, holds the word.
+store_in() {
+  case $2 in '' | *[!a-z-]*) return 1 ;; esac
+  case " $1 " in *" $2 "*) return 0 ;; esac
+  return 1
+}
+store_path_flags='arg claude clone cmd-file copy cwd dir disposable-root dispose file from handoff input job-dir keep launch log-dir out plan protect queue-cmd resumed-from root stage to transcript types zip'
+store_many_flags='clone dispose keep'
+store_lone_flags='all apply ascii bar bg brief bucket bump compact delivered dry-run export facts final full idle if-free json left measured note-usage orphans short skip-cli stdin text topic-explicit with-handoffs with-summaries'
+store_bare_subs='handoff inventory measure queue restore-evidence stash verify'
+store_other= # the other Windows line's file (store_pick)
+# store_operand <subcommand> <word>: the call's next word as Perl takes it, in store_p. Between two calls:
+# store_next, the flag whose value comes now; store_many, set while a flag takes every word up to the next
+# flag; store_words, set after `--`.
+store_operand() {
+  store_p=$2
+  if [ -n "$store_next" ]; then
+    store_f=$store_next store_next= store_many=
+    ! store_in "$store_many_flags" "$store_f" || store_many=1
+    ! store_in "$store_path_flags" "$store_f" || store_turn "$2"
+  elif [ -z "$store_words" ] && [ "$2" = -- ]; then
+    store_words=1 store_many=
+  elif [ -z "$store_words" ] && [ "${2#--}" != "$2" ]; then
+    store_f=${2#--} store_many=
+    case $store_f in
+      *=*)
+        store_f=${store_f%%=*}
+        ! store_in "$store_many_flags" "$store_f" || store_many=1
+        if store_in "$store_path_flags" "$store_f"; then
+          store_turn "${2#*=}"
+          store_p=--$store_f=$store_p
+        fi ;;
+      *)
+        # a flag that takes no value, but for these subcommands
+        store_next=$store_f
+        case $1:$store_f in
+          auto:json | log:json | receipt:bg | restart:short) ;;
+          *) ! store_in "$store_lone_flags" "$store_f" || store_next= ;;
+        esac ;;
+    esac
+  elif [ -n "$store_many" ] || store_in "$store_bare_subs" "$1"; then
+    store_turn "$2"
+  fi
+}
+# The root by its drive too, where a mount of Git Bash's own lies over it (/tmp): then both entries give a
+# native file's marker one name (SEL-7).
+case $store_given in
+  [A-Za-z]:/*) store_turn "$store_given"; [ ! -d "$store_p" ] || root=$store_p ;;
+esac
+# @routed-end
 
 # Test mode (store_test=1): STORE_TEST_MODE=1 and a plugin root that holds the marker
 # .store-test-stage, a regular file (not a link) owned by this user, as helper/lib/testgate.pm
@@ -221,6 +300,19 @@ store_perl() {
     # stderr before main.pl runs, which a skill's Bash output would carry; 0 keeps it quiet.
     PERL_BADLANG=0
     export PERL_BADLANG
+# @routed-begin
+    # the paths among the words as this perl takes them, each word turned in its place
+    if [ -e /proc/cygdrive ] && [ $# -gt 1 ]; then
+      store_cmd=$1 store_next= store_many= store_words=
+      shift
+      for store_w in "$@"; do
+        store_operand "$store_cmd" "$store_w"
+        shift
+        set -- "$@" "$store_p"
+      done
+      set -- "$store_cmd" "$@"
+    fi
+# @routed-end
     # The status-line meter shows the meter or nothing: perl runs as a child with stderr
     # dropped, and the meter exits 0 whatever it does (a version manager's shim with no perl
     # picked prints its error and exits 127; a perl killed by a signal).
@@ -446,6 +538,9 @@ store_pick() {
       store_own=$store_tgt
       for store_tgt in windows-amd64 windows-arm64; do
         store_manifest || { store_tgt=$store_own; return 1; }
+# @routed-begin
+        [ "$store_tgt" = "$store_own" ] || store_other=$store_bin
+# @routed-end
       done
       store_tgt=$store_own ;;
   esac
@@ -493,6 +588,14 @@ store_fits() {
   store_top=${HOME-} store_sub=.local/state/{{plugin}}
   case ${XDG_STATE_HOME-} in /*) store_top=$XDG_STATE_HOME store_sub={{plugin}} ;; esac
   ! store_known 2>/dev/null || store_why=exec-failed
+# @routed-begin
+  # A marker of either Windows file sends every call to Perl: scripts/{{plugin}}-store.exe may see another
+  # processor than this shell does, and two kinds of helper would run on one machine. Only that program, which
+  # takes every session start there, lifts the other file's marker.
+  store_p=$store_bin store_bin=${store_other:-$store_bin}
+  ! store_known 2>/dev/null || store_why=exec-failed
+  store_bin=$store_p
+# @routed-end
   if [ "${1-}" = hook ] && [ "${2-}" = SessionStart ] && [ "${3-}" != --page ]; then
     store_tell probe
     case $store_told in
@@ -587,13 +690,6 @@ store_native() {
   store_script=$store_given${store_bin#"$root"} # what an interpreter gets
   STORE_PLUGIN_ROOT=$store_given STORE_ORIG_PERL5LIB=${PERL5LIB-} STORE_ORIG_PERLLIB=${PERLLIB-} # as store_perl
   export STORE_PLUGIN_ROOT STORE_ORIG_PERL5LIB STORE_ORIG_PERLLIB
-  # Git Bash rewrites a variable's /c/x to C:/x for a Windows program, and no helper takes XDG_STATE_HOME in
-  # that form: the native one gets it as it is here (ENT-2), so that all keep one state folder
-  case $store_tgt in
-    windows-*)
-      MSYS2_ENV_CONV_EXCL="XDG_STATE_HOME${MSYS2_ENV_CONV_EXCL:+;$MSYS2_ENV_CONV_EXCL}"
-      export MSYS2_ENV_CONV_EXCL ;;
-  esac
   # the native helper reads the test-stage marker itself (native/src/seams.rs), but a dev build
   # stands in for it: outside test mode it does not get the switch, so no STORE_TEST_* counts
   [ "$store_test" = 1 ] || unset STORE_TEST_MODE

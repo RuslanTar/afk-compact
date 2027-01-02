@@ -22,7 +22,7 @@ use super::{core_calls, jobs};
 use crate::corelib::ledger::Diff;
 use crate::corelib::rc::RunCtx;
 use crate::corelib::repomode::Mode;
-use crate::corelib::util;
+use crate::corelib::{spelled, util};
 use crate::jsonc::{PStr, Val};
 use crate::secrets::Hit;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -683,10 +683,11 @@ fn recipes(a: &In, out: &mut Out) {
     }
 }
 
-/// A recipe's script: as named, or below the bucket.
+/// A recipe's script: as named (the Perl helper's `/c/x` as `C:/x`, as the evidence rows are read), or below
+/// the bucket.
 pub fn script_path(p: &S, bucket: &PStr) -> S {
     if util::rooted(&p.0.b) {
-        p.clone()
+        S(spelled::own(&p.0))
     } else {
         fmt("{}/{}", &[&S(bucket.clone()), p])
     }

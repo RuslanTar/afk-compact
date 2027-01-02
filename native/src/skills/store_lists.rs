@@ -7,7 +7,7 @@ use super::sctx::Sctx;
 use super::stamps::files_ending;
 use super::store::{self, Doc, Row};
 use super::sutil::{self, abs_or, abs_path, glue, iso_to_epoch, list_dir, str_at};
-use crate::corelib::util;
+use crate::corelib::{spelled, util};
 use crate::jsonc::{PStr, Val};
 use std::ops::{Deref, DerefMut};
 
@@ -286,7 +286,8 @@ pub fn heading_line(text: &PStr, literal: &PStr) -> Option<usize> {
         .map(|i| i + 1)
 }
 
-/// skills::store::manifest_line: a row as MANIFEST.tsv holds it, with its newline.
+/// skills::store::manifest_line: a row as MANIFEST.tsv holds it, with its newline; its two paths, the copy and
+/// where it was, as both helpers read them (corelib/spelled.rs).
 pub fn manifest_line(r: &Row) -> PStr {
     let cell = |v: &Option<PStr>| match v {
         Some(v) if !v.b.is_empty() => {
@@ -298,7 +299,10 @@ pub fn manifest_line(r: &Row) -> PStr {
         }
         _ => PStr::ascii("-"),
     };
-    let l: Vec<PStr> = r.0.iter().map(cell).collect();
+    let path = |v: &Option<PStr>| cell(&v.as_ref().map(spelled::kept));
+    let [copy, origin, rest @ ..] = &r.0;
+    let l = [path(copy), path(origin)].into_iter();
+    let l: Vec<PStr> = l.chain(rest.iter().map(cell)).collect();
     glue(&[&sutil::join("\t", &l), &"\n"])
 }
 

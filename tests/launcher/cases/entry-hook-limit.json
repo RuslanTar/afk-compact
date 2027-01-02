@@ -31,7 +31,7 @@
    "expect": {
     "exit": 0,
     "stderr_empty": true,
-    "stdout_re": "^stub hook Stop [^\\n]*\\nstdin=[^\\n]*\\nenv STORE_HOOK_LIMIT=7\\.[0-7]\\nenv STORE_LAUNCHER_PARENT=[1-9][0-9]*:[1-9][0-9]*\\n$"
+    "stdout_re": "^stub hook Stop [^\\n]*\\nstdin=[^\\n]*\\nenv STORE_HOOK_LIMIT=7\\.[0-6]\\nenv STORE_LAUNCHER_PARENT=$ENTRY_PID:$RUNNER_PID\\n$"
    }
   },
   {

@@ -5,7 +5,7 @@ use super::perl::S;
 use super::sctx::Sctx;
 use super::sutil::{self, abs_or, abs_path, glue, str_at};
 use crate::corelib::paths::Moved;
-use crate::corelib::{settings, util};
+use crate::corelib::{settings, spelled, util};
 use crate::jsonc::{PStr, Val};
 use std::collections::BTreeSet;
 
@@ -34,6 +34,7 @@ pub fn open_stage(sub: &'static str, dir: Option<&PStr>) -> Result<Stage, End> {
     let raw = sutil::read_file(&glue(&[&dir, &"/settings.json"]), Some(262_144));
     let s = raw.and_then(|r| sutil::json_decode(&r));
     let mut s = s.filter(util::is_hash).ok_or_else(none)?;
+    spelled::turn_stage(&mut s, spelled::To::Host);
     let sid = str_at(&s, "session_id").filter(|_| util::truthy(s.get("session_id")));
     let sid = sid.ok_or_else(none)?;
     let bucket = util::plain_at(&s, "bucket").and_then(|b| abs_path(&b));
@@ -118,7 +119,10 @@ pub fn printed_times(dir: &PStr, s: &Val) -> BTreeSet<S> {
 pub fn evidence_rows(dir: &PStr) -> Vec<Val> {
     let raw = sutil::read_file(&glue(&[dir, &"/evidence.jsonl"]), None).unwrap_or_default();
     let rows = util::split(&raw, b'\n').into_iter();
-    rows.filter_map(sutil::json_decode)
-        .filter(util::is_hash)
-        .collect()
+    let rows = rows.filter_map(sutil::json_decode).filter(util::is_hash);
+    rows.map(|mut r| {
+        spelled::turn(&mut r, &spelled::EVIDENCE, spelled::To::Host);
+        r
+    })
+    .collect()
 }

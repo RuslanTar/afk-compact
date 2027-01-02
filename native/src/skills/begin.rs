@@ -12,7 +12,9 @@ use super::sutil::{self, glue, str_at};
 use super::workfacts::{self, Where, Work};
 use super::{core, core_calls, gitfacts, live, pins, spec, stamp, stamps, store};
 use crate::corelib::gsd::Hash;
-use crate::corelib::{handoff_turn, lock_view, nonce, plugver, repomode, settings_read, util};
+use crate::corelib::{
+    handoff_turn, lock_view, nonce, plugver, repomode, settings_read, spelled, util,
+};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
 use std::collections::HashSet;
@@ -248,7 +250,8 @@ fn stage_meta(stage: &PStr) -> Option<Val> {
         return None;
     }
     let raw = sutil::read_file(&glue(&[stage, &"/settings.json"]), Some(262_144))?;
-    let d = sutil::json_decode(&raw).filter(util::is_hash)?;
+    let mut d = sutil::json_decode(&raw).filter(util::is_hash)?;
+    spelled::turn_stage(&mut d, spelled::To::Host);
     ["nonce", "stem", "bucket"]
         .iter()
         .all(|k| util::truthy(d.get(k)))
@@ -792,7 +795,9 @@ fn reply(
         // the stage keeps its first settings.json; the time printed now is one more the lint takes
         stamp::note(&at.stage, b.now, &checked_at)?;
     } else {
-        let t = glue(&[&stamps::json_encode(&jsonc::map(stage_settings)), &"\n"]);
+        let mut v = jsonc::map(stage_settings);
+        spelled::turn_stage(&mut v, spelled::To::Record);
+        let t = glue(&[&stamps::json_encode(&v), &"\n"]);
         if !sutil::write_excl(&glue(&[&at.stage, &"/settings.json"]), &t, 0o600)? {
             return Err(End::die("stage settings exist"));
         }

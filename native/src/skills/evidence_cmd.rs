@@ -11,7 +11,7 @@ use super::sutil::{self, abs_or, glue, str_at};
 use super::{core, core_calls, stage, stamp, stamps};
 use crate::args::GVal;
 use crate::corelib::evidence::{self, Caps, Status};
-use crate::corelib::{settings_read, util};
+use crate::corelib::{settings_read, spelled, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -161,7 +161,9 @@ fn evidence(st: &mut stage::Stage, asked: [Vec<PStr>; 3], out: &mut Cli) -> Resu
             v.push(("meaning", jsonc::s(&m)));
             label = Some(l);
         }
-        let line = glue(&[&stamps::json_encode(&jsonc::map(v)), &"\n"]);
+        let mut v = jsonc::map(v);
+        spelled::turn(&mut v, &spelled::EVIDENCE, spelled::To::Record);
+        let line = glue(&[&stamps::json_encode(&v), &"\n"]);
         stamp::append_line(&glue(&[&st.dir, &"/evidence.jsonl"]), &line)?;
         rows.push(Row {
             done,

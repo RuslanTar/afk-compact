@@ -85,6 +85,7 @@ pub mod settings_write;
 pub mod sidecar;
 pub mod sidecar_write;
 pub mod spec;
+pub mod spelled;
 pub mod start_times;
 pub mod status;
 pub mod statusline;

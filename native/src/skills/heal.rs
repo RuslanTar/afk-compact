@@ -18,7 +18,7 @@ use super::sutil::{self, glue};
 use super::workfacts;
 use crate::corelib::repomode;
 use crate::corelib::settings_rules::{self, Auto, Relaunch};
-use crate::corelib::util;
+use crate::corelib::{spelled, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use std::ffi::OsString;
 
@@ -339,7 +339,8 @@ fn recipe_run(
     };
     let text = S(recipe.text.clone());
     let cwd = text.cap(r"^\s*cwd:[ \t]*(\S.*?)[ \t]*$", "m");
-    let cwd = cwd.map(|m| m.s(1).0).filter(|d| util::rooted(&d.b));
+    let cwd = cwd.map(|m| spelled::own(&m.s(1).0));
+    let cwd = cwd.filter(|d| util::rooted(&d.b));
     let v1 = match recipe_state(recipe, edir) {
         "missing" => ("fail", "recipe not in MANIFEST".to_string()),
         "differs" => ("fail", "recipe differs from its MANIFEST sha".to_string()),

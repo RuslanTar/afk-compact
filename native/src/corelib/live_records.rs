@@ -5,7 +5,7 @@
 use super::rc::RunCtx;
 use super::sessions::{by_pid, key, lineage, pid_files, placed, read_object};
 use super::start_times::{Starts, key_live, start_epochs};
-use super::util;
+use super::{spelled, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
 use crate::proc::ident;
@@ -77,7 +77,9 @@ pub fn write_live(
         ("source", jsonc::s(source)),
         ("ts", jsonc::s(&timefmt::iso(timefmt::now(), fine))),
     ]);
-    write(&path, &jsonc::obj(rec))
+    let mut rec = jsonc::obj(rec);
+    spelled::turn(&mut rec, &["worktree"], spelled::To::Record);
+    write(&path, &rec)
 }
 
 /// sessions::write_ended.

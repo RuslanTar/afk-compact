@@ -755,7 +755,9 @@ RECORDER_WORDS = ("STORE_RECORD_DIR", "STORE_RECORD_INNER", "record-calls", "per
 def launcher_hits(target, brand):
     """AT-PK-01 over a built plugin folder (one with .claude-plugin/plugin.json): no top-level
     bin/; the launcher is scripts/<brand>-store, mode 0755; every hooks.json command is
-    "${CLAUDE_PLUGIN_ROOT}/scripts/<brand>-store" hook <its Event> (8 of them); no text file
+    "${CLAUDE_PLUGIN_ROOT}/scripts/<brand>-store" hook <its Event> (8 of them), once the launcher routes
+    Windows the same words as `command` and `args`; every part of the Windows switch is as the launcher's flag
+    (tools/lib/winswitch.py); no text file
     names the launcher in another folder (`/<dir>/<brand>-store`, dir not scripts), says
     "on the Bash PATH" or calls it bare (`<brand>-store <subcommand>`, no folder before it)."""
     if not os.path.isfile(os.path.join(target, ".claude-plugin", "plugin.json")):
@@ -787,17 +789,30 @@ def launcher_hits(target, brand):
             groups = None
             out.append((hj, None, "AT-PK-01 hooks", "AT-PK-01 hooks: hooks.json is not valid JSON", ""))
         n = 0
+        routed = "\nstore_windows_routed=1\n" in (text_of(launcher) or "" if os.path.isfile(launcher) else "")
         for ev, lst in sorted((groups or {}).items()):
             for h in (x for g in lst for x in (g.get("hooks") or [])):
                 if h.get("type") != "command":
                     continue
                 n += 1
-                m = HOOK_CMD.match(h.get("command") or "")
+                cmd = h.get("command") or ""
+                if routed:    # read as the line a shell would get, which HOOK_CMD knows
+                    args = h.get("args")
+                    cmd = '"{}" {}'.format(cmd, " ".join(args)) if isinstance(args, list) and all(isinstance(a, str) for a in args) else None
+                elif "args" in h:
+                    cmd = None
+                m = HOOK_CMD.match(cmd or "")
                 if not m or m.group(1) != LAUNCHER_DIR or m.group(2) != brand or m.group(3) != ev or (m.group(4) and ev != "SessionStart"):
                     out.append((hj, None, "AT-PK-01 hooks", "AT-PK-01 hooks: {} command {!r}, want '\"${{CLAUDE_PLUGIN_ROOT}}/"
-                                "{}/{}-store\" hook {}'".format(ev, h.get("command"), LAUNCHER_DIR, brand, ev), ""))
+                                "{}/{}-store\" hook {}'{}".format(ev, h.get("command"), LAUNCHER_DIR, brand, ev,
+                                                                 ", as command and args without a shell" if routed else ""), ""))
         if groups is not None and n != HOOK_COUNT:
             out.append((hj, None, "AT-PK-01 hooks", "AT-PK-01 hooks: {} commands, want {}".format(n, HOOK_COUNT), ""))
+    # (read here alone: the gates over a folder that is no plugin run from a copy of this file by itself)
+    sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+    import winswitch
+    sys.path.pop(0)
+    out += [(target, None, "AT-PK-01 windows-switch", "AT-PK-01 windows-switch: " + w, "") for w in winswitch.plugin_problems(target, brand)]
     out += native_hits(target, brand)
     return out + launcher_text_hits(target, brand)
 

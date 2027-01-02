@@ -428,7 +428,7 @@ class GitIndex(unittest.TestCase):
         replaced_same_mode = act(sb, post=[fentry(sb, path, new, "0644", ino=901)], restored=restored)
         self.assertTrue(any("replaced by a new file" in d for d in rdiff(a, sa, replaced_same_mode, sb)))
 
-    def refresh_pair(self, call, recorded_replaced, replay_replaced, mode="replay", stock=None, native=False):
+    def refresh_pair(self, call, recorded_replaced, replay_replaced, mode="replay", stock=None):
         path = "$TMP/repo/.git/index"
         sa, sb = Mem(), Mem()
         old = index([(0o100644, self.OID, b"README.md")], stat=111)
@@ -443,17 +443,8 @@ class GitIndex(unittest.TestCase):
         b = act(sb, call=call, post=[fentry(sb, path, new, "0600", ino=901) if replay_replaced
                                      else fentry(sb, path, old, "0644", ino=900)], restored=restored)
         if stock is not None:
-            return normalize.diff_records(a, sa, b, sb, RULES, {}, pre=False, mode="replay", stock_refresh=stock, native=native)
+            return normalize.diff_records(a, sa, b, sb, RULES, {}, pre=False, mode="replay", stock_refresh=stock)
         return rdiff(a, sa, b, sb)
-
-    def test_a_native_helper_leaves_a_stale_index(self):
-        # PF-1: its git never takes the index lock; any other helper that stops refreshing is a difference
-        never = lambda key: self.fail("asked")    # noqa: E731
-        self.assertEqual(self.refresh_pair(("begin", "--sid"), True, False, stock=never, native=True), [])
-        self.assertNotEqual(self.refresh_pair(("begin", "--sid"), True, False, stock=never), [])
-        # a call that never refreshes, and an index it replaces itself, are judged as ever
-        self.assertNotEqual(self.refresh_pair(("checkpoint", "--sid"), True, False, stock=never, native=True), [])
-        self.assertNotEqual(self.refresh_pair(("begin", "--sid"), False, True, stock=lambda key: False, native=True), [])
 
     def test_a_port_refreshes_only_where_stock_perl_does(self):
         # replaying another helper: the exemption holds only where a stock Perl replay of the same

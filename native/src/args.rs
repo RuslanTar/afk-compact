@@ -1120,34 +1120,22 @@ fn find_option(
     Found::Value(ci, GVal::Num(Num::Iv(0)))
 }
 
-/// The flags whose value is a path.
-pub(crate) const PATH_FLAGS: [&str; 21] = [
-    "clone",
-    "cmd-file",
-    "copy",
-    "cwd",
-    "dir",
-    "disposable-root",
-    "dispose",
-    "file",
-    "from",
-    "handoff",
-    "job-dir",
-    "keep",
-    "log-dir",
-    "plan",
-    "protect",
-    "queue-cmd",
-    "resumed-from",
-    "root",
-    "stage",
-    "to",
-    "transcript",
-];
+/// The call's arguments as this helper reads them: on Windows an operand that Git Bash's side names
+/// `/c/x` is `C:/x` (entry/border.rs).
+pub fn operands(argv: Vec<std::ffi::OsString>) -> Vec<std::ffi::OsString> {
+    if OsKind::HOST == OsKind::Unix {
+        return argv;
+    }
+    let words: Vec<Vec<u8>> = argv.iter().map(|a| crate::plat::fs::os_text(a)).collect();
+    let new = crate::entry::border::to_windows(&words);
+    let text = |b: Vec<u8>| String::from_utf8_lossy(&b).into_owned().into();
+    let all = argv.into_iter().zip(new);
+    all.map(|(was, new)| new.map_or(was, text)).collect()
+}
 
 /// A flag's value as it is kept: on Windows a path in W-PATH-1's form (`C:\\x` is `C:/x`).
 fn path_value(flag: &str, v: Vec<u8>, os: OsKind) -> Vec<u8> {
-    if os == OsKind::Windows && PATH_FLAGS.contains(&flag) {
+    if os == OsKind::Windows && crate::entry::border::PATH_FLAGS.contains(&flag) {
         return crate::plat::output_form(&v, os);
     }
     v

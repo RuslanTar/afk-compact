@@ -28,6 +28,8 @@
 #   hang      sleep 30 (same pid)       slow-child  a 30 s child (its pid to the pid: file); on
 #   wait-signals  wait 30 s; INT exits 130, TERM 143   TERM, HUP or INT end it and exit 143
 #   ignore-term   ignore TERM, then sleep 30 (same pid): only KILL ends it
+#   leave-child   a 30 s child with this stub's streams, its pid to the pid: file; the stub goes on
+#   slow-check    perl: the version check writes its pid to the pid: file and takes 5 s
 me=${0##*/}
 me=${me%.exe}
 copy=
@@ -46,7 +48,14 @@ case $me in
       # Only PERL-1's exact version check is answered; any other code that reads $] is a wrong
       # check (exit 2: no usable perl), so an entry with another threshold fails its cases.
       case ${2-} in
-        'exit($] < 5.028 ? 1 : 0)') [ "${STUB_PERL_OLD-}" != 1 ] || exit 1; exit 0 ;;
+        'exit($] < 5.028 ? 1 : 0)')
+          case " ${STUB_DO-} " in
+            *" slow-check "*)
+              for d in $STUB_DO; do case $d in pid:*) echo $$ >>"${d#pid:}" ;; esac; done
+              sleep 5 ;;
+          esac
+          [ "${STUB_PERL_OLD-}" != 1 ] || exit 1
+          exit 0 ;;
         *'$]'*) exit 2 ;;
       esac
       case ${2-} in
@@ -68,7 +77,9 @@ case $me in
   node)
     if [ "${1-}" = --version ]; then
       case ${STUB_NODE_VERSION-} in exit:*) exit "${STUB_NODE_VERSION#exit:}" ;; esac
-      echo "${STUB_NODE_VERSION:-v20.11.1}"
+      v=${STUB_NODE_VERSION:-v20.11.1}
+      echo "${v%% flood:*}"
+      case $v in *' flood:'*) head -c "${v##* flood:}" /dev/zero | tr '\0' x ;; esac
       exit 0
     fi
     printf 'node %s\n' "${1-}"
@@ -105,6 +116,7 @@ for d in ${STUB_DO-}; do
     kill) kill -KILL $$ ;;
     hang) exec sleep 30 ;;
     ignore-term) trap '' TERM; exec sleep 30 ;;
+    leave-child) sleep 30 & echo $! >>"$pidf" ;;
     slow-child)
       sleep 30 &
       c=$!

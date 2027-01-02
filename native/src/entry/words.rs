@@ -62,6 +62,9 @@ pub enum Reader {
     Msys,
 }
 
+/// The longest command line the system takes, its NUL included.
+pub const LINE_MAX: usize = 32_767;
+
 /// The command line of `program` with `args`, NUL-ended. None: a text holds a NUL.
 pub fn command_line(program: &str, args: &[String], reader: Reader) -> Option<Vec<u16>> {
     if has_nul(program) || args.iter().any(|a| has_nul(a)) {

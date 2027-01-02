@@ -2,7 +2,7 @@
 //! bucket, its evidence manifest.
 
 use super::sutil::{self, glue, iso_to_epoch, read_text};
-use crate::corelib::util;
+use crate::corelib::{spelled, util};
 use crate::jsonc::PStr;
 
 /// `$READ_MAX`: how much of a document is read.
@@ -142,10 +142,24 @@ pub struct Doc {
     pub epoch: Option<i64>,
 }
 
+/// The frontmatter's keys that hold a path; one that the Perl helper wrote under Git Bash is read as this
+/// program names it (corelib/spelled.rs).
+const FRONT_PATHS: [&str; 4] = [
+    "gsd",
+    "own_previous_handoff",
+    "previous_handoff",
+    "worktree",
+];
+
 /// skills::store::read_doc.
 pub fn read_doc(path: &PStr) -> Option<Doc> {
     let text = read_text(path, Some(READ_MAX))?;
-    let parsed = parse(&text);
+    let mut parsed = parse(&text);
+    for (k, v) in &mut parsed.fm {
+        if FRONT_PATHS.contains(&k.as_str()) {
+            *v = spelled::own(v);
+        }
+    }
     let size = std::fs::metadata(crate::plat::fs::path(&path.b)).map_or(0, |m| m.len());
     Some(Doc {
         path: path.clone(),
@@ -223,6 +237,9 @@ pub fn read_manifest(path: &PStr) -> Option<Vec<Row>> {
                 b: if f == b"-" { Vec::new() } else { f.to_vec() },
                 utf8: t.utf8,
             });
+        }
+        for p in r.0[..2].iter_mut().flatten() {
+            *p = spelled::own(p);
         }
         r
     };
