@@ -195,27 +195,27 @@ plugin/helper/lib/userre.pm:298	_child	code	$SIG{INT},kill,POSIX::_exit	W-PROC-4
 plugin/helper/lib/userre.pm:309	_child	code	-	-		my ($n) = $sw->{wait}->($rin, $left);
 plugin/helper/lib/userre.pm:341	_child	code	kill	W-PROC-4		kill 'KILL', $pid unless $eof;
 plugin/helper/lib/userre.pm:342	_child	code	waitpid	W-PROC-4		waitpid($pid, 0);
-plugin/helper/lib/util.pm:633	run	code	pipe	W-PROC-4		pipe($out_r, $out_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 };
-plugin/helper/lib/util.pm:635	run	code	pipe	W-PROC-4		if (defined $stdin) { pipe($in_r, $in_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 } }
-plugin/helper/lib/util.pm:639	run	code	fork	W-PROC-4		my $pid = fork();
-plugin/helper/lib/util.pm:645	run	code	setpgrp	W-PROC-4		setpgrp(0, 0);
-plugin/helper/lib/util.pm:647	run	code	POSIX::_exit	W-PROC-4		open(STDOUT, '>&', $out_w) or POSIX::_exit(126);
-plugin/helper/lib/util.pm:649	run	code	POSIX::_exit	W-PROC-4		if (defined $stdin) { close $in_w; open(STDIN, '<&', $in_r) or POSIX::_exit(126) }
-plugin/helper/lib/util.pm:656	run	code	POSIX::_exit	W-PROC-4		if (defined $o{cwd}) { chdir($o{cwd}) or POSIX::_exit(126) }
-plugin/helper/lib/util.pm:657	run	code	exec	W-PROC-4		exec { $argv->[0] } @$argv;
-plugin/helper/lib/util.pm:659	run	code	POSIX::_exit	W-PROC-4		POSIX::_exit(127);
-plugin/helper/lib/util.pm:664	run	code	kill,POSIX::_exit	W-PROC-4		my $reap = sub { kill 'TERM', -$pid; kill 'TERM', $pid; POSIX::_exit(128 + 15) };
-plugin/helper/lib/util.pm:665	run	code	$SIG{TERM}	W-PROC-4		local $SIG{TERM} = $reap;
-plugin/helper/lib/util.pm:666	run	code	$SIG{HUP}	W-PROC-4		local $SIG{HUP} = $reap;
-plugin/helper/lib/util.pm:667	run	code	$SIG{INT}	W-PROC-4		local $SIG{INT} = $reap;
-plugin/helper/lib/util.pm:668	run	code	$SIG{PIPE}	W-PROC-4		local $SIG{PIPE} = 'IGNORE' if defined $stdin;
-plugin/helper/lib/util.pm:674	run	comment	-	-		fcntl($in_w, F_SETFL, $fl | O_NONBLOCK) if $fl;    # a full pipe must not hold up the time limit
-plugin/helper/lib/util.pm:705	run	code	waitpid,POSIX::WNOHANG	W-PROC-4		if (!$ended && waitpid($pid, POSIX::WNOHANG()) != 0) { ($ended, $st) = (1, $?) }
-plugin/helper/lib/util.pm:711	run	code	kill	W-PROC-4		kill 'TERM', -$pid;
-plugin/helper/lib/util.pm:712	run	code	kill	W-PROC-4		kill 'TERM', $pid unless $ended;
-plugin/helper/lib/util.pm:715	run	code	kill 0	W-PROC-3		my $gone = poll(300, 20, sub { $end->() && !kill(0, -$pid) });
-plugin/helper/lib/util.pm:717	run	code	kill	W-PROC-4		kill 'KILL', -$pid;
-plugin/helper/lib/util.pm:718	run	code	kill,waitpid	W-PROC-4		if (!$ended) { kill 'KILL', $pid; waitpid($pid, 0) }
+plugin/helper/lib/util.pm:648	run	code	pipe	W-PROC-4		pipe($out_r, $out_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 };
+plugin/helper/lib/util.pm:650	run	code	pipe	W-PROC-4		if (defined $stdin) { pipe($in_r, $in_w) or return { exit => -1, out => '', timed_out => 0, ms => 0, started => 0 } }
+plugin/helper/lib/util.pm:654	run	code	fork	W-PROC-4		my $pid = fork();
+plugin/helper/lib/util.pm:660	run	code	setpgrp	W-PROC-4		setpgrp(0, 0);
+plugin/helper/lib/util.pm:662	run	code	POSIX::_exit	W-PROC-4		open(STDOUT, '>&', $out_w) or POSIX::_exit(126);
+plugin/helper/lib/util.pm:664	run	code	POSIX::_exit	W-PROC-4		if (defined $stdin) { close $in_w; open(STDIN, '<&', $in_r) or POSIX::_exit(126) }
+plugin/helper/lib/util.pm:671	run	code	POSIX::_exit	W-PROC-4		if (defined $o{cwd}) { chdir($o{cwd}) or POSIX::_exit(126) }
+plugin/helper/lib/util.pm:672	run	code	exec	W-PROC-4		exec { $argv->[0] } @$argv;
+plugin/helper/lib/util.pm:674	run	code	POSIX::_exit	W-PROC-4		POSIX::_exit(127);
+plugin/helper/lib/util.pm:679	run	code	kill,POSIX::_exit	W-PROC-4		my $reap = sub { kill 'TERM', -$pid; kill 'TERM', $pid; POSIX::_exit(128 + 15) };
+plugin/helper/lib/util.pm:680	run	code	$SIG{TERM}	W-PROC-4		local $SIG{TERM} = $reap;
+plugin/helper/lib/util.pm:681	run	code	$SIG{HUP}	W-PROC-4		local $SIG{HUP} = $reap;
+plugin/helper/lib/util.pm:682	run	code	$SIG{INT}	W-PROC-4		local $SIG{INT} = $reap;
+plugin/helper/lib/util.pm:683	run	code	$SIG{PIPE}	W-PROC-4		local $SIG{PIPE} = 'IGNORE' if defined $stdin;
+plugin/helper/lib/util.pm:689	run	comment	-	-		fcntl($in_w, F_SETFL, $fl | O_NONBLOCK) if $fl;    # a full pipe must not hold up the time limit
+plugin/helper/lib/util.pm:720	run	code	waitpid,POSIX::WNOHANG	W-PROC-4		if (!$ended && waitpid($pid, POSIX::WNOHANG()) != 0) { ($ended, $st) = (1, $?) }
+plugin/helper/lib/util.pm:726	run	code	kill	W-PROC-4		kill 'TERM', -$pid;
+plugin/helper/lib/util.pm:727	run	code	kill	W-PROC-4		kill 'TERM', $pid unless $ended;
+plugin/helper/lib/util.pm:730	run	code	kill 0	W-PROC-3		my $gone = poll(300, 20, sub { $end->() && !kill(0, -$pid) });
+plugin/helper/lib/util.pm:732	run	code	kill	W-PROC-4		kill 'KILL', -$pid;
+plugin/helper/lib/util.pm:733	run	code	kill,waitpid	W-PROC-4		if (!$ended) { kill 'KILL', $pid; waitpid($pid, 0) }
 plugin/helper/lib/watch.pm:60	on_hook	code	$SIG{__WARN__}	perl hook		local $SIG{__WARN__} = sub { };
 plugin/helper/lib/watch.pm:64	on_hook	code	$SIG{__DIE__}	perl hook		local $SIG{__DIE__};
 plugin/helper/lib/watch.pm:88	on_hook	code	$SIG{__DIE__}	perl hook		eval { local $SIG{__DIE__}; watch::ctx::init($ctx); watch::ctx::error_row($ctx, 'hook-' . ($event // 'unknown'), _class($err)) };

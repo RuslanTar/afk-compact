@@ -448,10 +448,10 @@ plugin/helper/lib/userre.pm:208	S1	_records	2	match ; split	- ; -	- ; -	- ; -	- 
 plugin/helper/lib/userre.pm:243	S1	_detach	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		@fd = grep { /\A[0-9]+\z/ } readdir $dh;
 plugin/helper/lib/userre.pm:317	S1	_child	1	split	-	-	-	-	-	-	-	linear	-	/ /		my @v = split / /, substr($buf, 0, $nl);
 plugin/helper/lib/userre.pm:462	S2	capture	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		return (1, $-[0], $+[0], (@- > 1 && defined $-[1] ? ($-[1], $+[1]) : (undef, undef)));
-plugin/helper/lib/util.pm:263	S1	_drive_posix	1	split	-	-	-	-	-	-	-	linear	-	m{[/\\]+}		my @part = split m{[/\\]+}, $b, -1;
-plugin/helper/lib/util.pm:306	S1	win_form	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @part = split m{/+}, $b, -1;
-plugin/helper/lib/util.pm:346	S1	clean_path	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		for my $part (split m{/+}, $p) {
-plugin/helper/lib/util.pm:613	S1	which	1	split	-	-	-	-	-	-	-	linear	-	/:/		for my $d (split /:/, ($ENV{PATH} // '')) {
+plugin/helper/lib/util.pm:278	S1	_drive_posix	1	split	-	-	-	-	-	-	-	linear	-	m{[/\\]+}		my @part = split m{[/\\]+}, $b, -1;
+plugin/helper/lib/util.pm:321	S1	win_form	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @part = split m{/+}, $b, -1;
+plugin/helper/lib/util.pm:361	S1	clean_path	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		for my $part (split m{/+}, $p) {
+plugin/helper/lib/util.pm:628	S1	which	1	split	-	-	-	-	-	-	-	linear	-	/:/		for my $d (split /:/, ($ENV{PATH} // '')) {
 plugin/helper/lib/watch/cache.pm:110	S1	_read_rows	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $line (split /\n/, $data) {
 plugin/helper/lib/watch/export.pm:323	S1	_git_remotes	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $text) {
 plugin/helper/lib/watch/export.pm:324	S1	_git_remotes	1	split	-	-	\s	-	-	-	-	linear	-	/\s+/		my (undef, $url) = split /\s+/, $l;

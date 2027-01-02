@@ -48,8 +48,8 @@ plugin/helper/lib/userre.pm:241	_detach	string	/proc/self/fd,/dev/fd	W-PROC-1, W
 plugin/helper/lib/userre.pm:266	_child	code,string	$^O,/dev/null	platform branch,W-FS-7		my $devnull = $^O eq 'MSWin32' ? 'nul' : '/dev/null';
 plugin/helper/lib/util.pm:27	os	code	$^O	platform branch		return $^O;
 plugin/helper/lib/util.pm:181	home	code	getpwuid,$< (uid)	W-FS-7		sub home { return $ENV{HOME} // (getpwuid($<))[7] // '' }
-plugin/helper/lib/util.pm:638	run	code,string	$^O,/dev/null	platform branch,W-FS-7		my $devnull = $^O eq 'MSWin32' ? 'nul' : '/dev/null';
-plugin/helper/lib/util.pm:739	rand_hex	string	/dev/urandom	W-FS-7		if (open(my $fh, '<:raw', '/dev/urandom')) {
+plugin/helper/lib/util.pm:653	run	code,string	$^O,/dev/null	platform branch,W-FS-7		my $devnull = $^O eq 'MSWin32' ? 'nul' : '/dev/null';
+plugin/helper/lib/util.pm:754	rand_hex	string	/dev/urandom	W-FS-7		if (open(my $fh, '<:raw', '/dev/urandom')) {
 plugin/helper/lib/watch/export.pm:368	identity_list	code	getpwuid,$< (uid)	W-FS-7		my @pw = getpwuid($<);
 plugin/helper/lib/watch/export.pm:372	identity_list	code	uname	W-PROC-5		my $host = (POSIX::uname())[1];
 plugin/helper/lib/watch/export.pm:544	vocabulary	code	uname	W-PROC-5		my @u = POSIX::uname();

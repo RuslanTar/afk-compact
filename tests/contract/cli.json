@@ -240,7 +240,7 @@
     {
       "id": "util-run-143",
       "fact": "143 of util::run: a subcommand waiting there for a child (git in rc::init's roots check, ps for the lock owner's start time, the claude CLI in smoke, queue_cmd) exits 128 + 15 on TERM, HUP or INT, after it sends TERM to the child's process group (POSIX::_exit). This holds in every mode, `hook` included. Through the launcher the Perl hook path does not always exit 0: src/launcher.tmpl runs main.pl as `perl -e 'END { $? = 0 } ... do $main'`, and END does not run on POSIX::_exit or on a death by signal, so the hook exits 143 when util::run's reaper fires, and 128 + the signal when a signal kills perl; only a normal exit (`exit 70`, a die inside `do`) becomes 0 (probed with that exact wrapper). The native hook path (store_supervise) exits 0, so the two helpers differ here. Per-subcommand exits list this 143 only where a helper case expects it (checkpoint); `wait` lists its own 130 and 143. The getopt subcommands differ: skills::util::run (their git, ps and xcode-select children, skills/util.pm:529-590) sets no signal handler and no process group, so TERM, HUP or INT kills perl by the signal (128 + the signal through the launcher's shell, never this 143) and leaves the child running; a child killed by a signal reads as rc 0 there (`$? >> 8`). queue_call goes through util::run, which has the reaper.",
-      "src": "plugin/helper/lib/util.pm:664",
+      "src": "plugin/helper/lib/util.pm:679",
       "anchor": "POSIX::_exit(128 + 15)",
       "cites": [
         {
@@ -474,7 +474,7 @@
       "ruling": "small flaw 1 (fix all six, each with a port-debt row and a test, as the three fixes); today's Perl helper fixes it in 0.1.1",
       "native": "`save-copy --from <folder>` is an unreadable source: `usage: --from cannot be read`, exit 64, and no copy, MANIFEST row or log row is written for it.",
       "perl": "Since 640644a4 (0.1.1's v011-perl-fixes, merged here with 0.1.11) Perl refuses a folder as --from as `native` says (util.pm read_file). Before it, util::read_file opened a folder for reading without an error, read nothing and returned '', so save-copy saved an empty copy and exited 0.",
-      "src": "plugin/helper/lib/util.pm:389",
+      "src": "plugin/helper/lib/util.pm:404",
       "anchor": "open(my $fh, '<:raw', $path) or return undef;",
       "subcommands": ["save-copy"],
       "scenarios": ["pf-save-copy-folder"]
@@ -647,7 +647,7 @@
     "130": {"meaning": "`wait`: SIGINT, no stdout line (128 + 2)", "src": "plugin/helper/lib/skills/wait.pm:67", "anchor": "128 + 2"},
     "143": {
       "meaning": "SIGTERM: `wait` exits 128 + 15 with no stdout line; any subcommand waiting in util::run for a child (git, ps, queue_cmd) on TERM, HUP or INT sends TERM to the child's process group and exits 128 + 15; not the getopt subcommands' skills::util::run, which has no reaper (rules #16)",
-      "src": "plugin/helper/lib/util.pm:664",
+      "src": "plugin/helper/lib/util.pm:679",
       "anchor": "128 + 15"
     }
   },
@@ -1512,7 +1512,7 @@
         },
         "143": {
           "meaning": "TERM, HUP or INT while waiting for git, GSD or queue_cmd in util::run: the child's group is terminated",
-          "src": "plugin/helper/lib/util.pm:664",
+          "src": "plugin/helper/lib/util.pm:679",
           "anchor": "128 + 15"
         }
       },
@@ -1583,7 +1583,7 @@
           "form": {
             "src": "plugin/helper/cmd/save-copy.pl:44",
             "anchor": "die \"usage: --from cannot be read\\n\" unless defined $text;",
-            "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:387-390; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
+            "test": "util::read_file reads it: open('<:raw') then read, and undefined for a path it cannot open or a directory (util.pm:402-405; PF-5, Perl since 640644a4), so a missing, unreadable or folder path is `usage: --from cannot be read`, exit 64, nothing saved",
             "invalid": "usage error `usage: --from cannot be read`, exit 64; `-` without a stash of this nonce answers `REFUSED: no-stash`, exit 3, before it (save-copy.pl:40)",
             "invalid_exit": 64,
             "derived": [
@@ -1609,7 +1609,7 @@
             ],
             "cites": [
               {"at": "plugin/helper/cmd/save-copy.pl:40", "has": ["args::out('REFUSED: no-stash'); return 3"]},
-              {"at": "plugin/helper/lib/util.pm:387-390", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}
+              {"at": "plugin/helper/lib/util.pm:402-405", "has": ["sub read_file {", "if (-d $fh) { close $fh; return undef }"]}
             ]
           },
           "note": "`-`: the text the PostCompact hook left for this nonce's native after-step (<sid>/pending/<id6>.post.md)",
