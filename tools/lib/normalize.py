@@ -2818,7 +2818,8 @@ def _slow_note_aside(rules, na, ra, rb, ba, bb, pa, pb, ka, kb):
     """slow-note: the note of a pattern that a busy machine stopped once and that matched on the second try
     (userre.pm _record), which one side of a replay has and the other not. It leaves ka or kb when it is a file
     of one line `<text length> <cpu ms>`, the CPU time under cpu_share of limit_ms (a slow pattern uses more)
-    and the length no more than the hook's input has."""
+    and the length no more than the hook's input has. {path key: what it holds} of the notes that stay."""
+    said = {}
     for r in rules:
         if r["kind"] != "slow-note" or not na.on(r, "paths"):
             continue
@@ -2831,10 +2832,14 @@ def _slow_note_aside(rules, na, ra, rb, ba, bb, pa, pb, ka, kb):
                 e = states[mine[nk]]
                 if not isinstance(p, str) or not rx.fullmatch(p) or e.get("kind") != "file":
                     continue
-                m = re.fullmatch(rb"([1-9][0-9]{0,11}) ([1-9][0-9]{0,8})\n", blob(bs, e) or b"")
+                text = blob(bs, e) or b""
+                m = re.fullmatch(rb"([1-9][0-9]{0,11}) ([1-9][0-9]{0,8})\n", text)
                 if m and int(m.group(1)) <= len(given) and int(m.group(2)) < r["limit_ms"] * r["cpu_share"]:
                     mine.pop(nk)
                     na._hit(r)
+                else:
+                    said[nk] = " ({!r}, and the hook's input has {} bytes)".format(text[:80], len(given))
+    return said
 
 
 def _silent_at_cap(rules, na, nb, ra, path_key, a, b):
@@ -3423,11 +3428,10 @@ def _diff_records(ra, ba, rb, bb, rules, used, pre, mode, stock_refresh, windows
         cut_out, cut_rows = _budget_cut_aside(rules, na, label, _StateView(pa), _StateView(pb), ka, kb, ba, bb,
                                               ra.get("id") or "")
         out += cut_out
-        if mode != "compare":
-            _slow_note_aside(rules, na, ra, rb, ba, bb, pa, pb, ka, kb)
+        slow = _slow_note_aside(rules, na, ra, rb, ba, bb, pa, pb, ka, kb) if mode != "compare" else {}
         for nk in sorted(set(ka) | set(kb)):
             if nk not in ka or nk not in kb:
-                out.append("{} {}: {}".format(label, nk.decode(), "missing" if nk not in kb else "unexpected"))
+                out.append("{} {}: {}{}".format(label, nk.decode(), "missing" if nk not in kb else "unexpected", slow.get(nk, "")))
                 continue
             x, y = pa[ka[nk]], pb[kb[nk]]
             where = "{} {}".format(label, nk.decode())

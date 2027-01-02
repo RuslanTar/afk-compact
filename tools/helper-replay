@@ -48,7 +48,8 @@ Usage:
       result counts (PASSED ALONE names each that passes: a hook's time budget ran out beside the others).
       --known FILE ({"known": [{record, command, reason, differs, leg?}]})
       names differences that are accepted, for a native helper alone: the record by its id without the case's
-      number, no pattern, and in `differs` each difference it has (<n>: a number, <...>: any text); it prints
+      number, no pattern, and in `differs` each difference it has (<n>: a number, <...>: any text, <hex8:a>: 8 hex digits, the
+      same ones wherever the entry says a); it prints
       KNOWN and is no failure. A named record FAILs when it has another difference, lacks one, passes, hangs, does
       not run here or has another call, so the list holds what differs and nothing else; so does, in a replay of
       a whole recording, a name no record has. leg: the one Git Bash leg it is for. A record that FAILs then has a
@@ -2057,16 +2058,35 @@ def left_alone(actual):
         for p, x in was.items())
 
 
-def difference_rx(text):
-    """The pattern of one difference an entry names: its text, where <n> is a number and <...> any text."""
-    words = {"<n>": r"[0-9]+(?:\.[0-9]+)?", "<...>": ".*"}
-    return re.compile("".join(words.get(x) or re.escape(x) for x in re.split(r"(<n>|<\.\.\.>)", text)), re.S)
+def difference_rx(text, bound=None):
+    """The pattern of one difference an entry names: its text, where <n> is a number, <...> any text and
+    <hex8:a> that many hex digits which a recording draws (a commit's id, a nonce): the same ones wherever the
+    entry says `a` (bound: {name: the digits it stands for already})."""
+    words, seen = {"<n>": r"[0-9]+(?:\.[0-9]+)?", "<...>": ".*"}, set()
+
+    def word(x):
+        m = re.fullmatch(r"<hex([0-9]+):([a-z][a-z0-9]*)>", x)
+        if not m:
+            return words.get(x) or re.escape(x)
+        size, name = int(m.group(1)), m.group(2)
+        if name in (bound or {}):
+            return re.escape(bound[name]) if len(bound[name]) == size else r"(?!)"
+        if name in seen:
+            return "(?P={})".format(name)
+        seen.add(name)
+        return "(?P<{}>[0-9a-f]{{{}}})".format(name, size)
+    return re.compile("".join(word(x) for x in re.split(r"(<n>|<\.\.\.>|<hex[0-9]+:[a-z][a-z0-9]*>)", text)), re.S)
 
 
 def not_named(row, every):
     """What keeps an entry from standing for a record: [a difference it does not name, or one it names and the
-    record has not]; [] when it names them all."""
-    rxs = [(x, difference_rx(x)) for x in row["differs"]]
+    record has not]; [] when it names them all. A <hex8:a> is what the first difference that fits has there."""
+    bound = {}
+    for x in row["differs"]:
+        rx = difference_rx(x, bound)
+        m = next((m for m in map(rx.fullmatch, every) if m), None)
+        bound.update(m.groupdict() if m else {})
+    rxs = [(x, difference_rx(x, bound)) for x in row["differs"]]
     out = ["--known does not name this difference: " + d for d in every if not any(rx.fullmatch(d) for _, rx in rxs)]
     return out + ["--known names a difference that is not there: " + x for x, rx in rxs if not any(rx.fullmatch(d) for d in every)]
 

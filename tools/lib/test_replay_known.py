@@ -87,6 +87,21 @@ class Known(unittest.TestCase):
                                  ("$.x", "$.x: 1", False)):
             self.assertEqual(bool(HR.difference_rx(text).fullmatch(line)), same, (text, line))
 
+    def test_hex_digits_that_a_recording_draws(self):
+        row = {"differs": ["- <hex8:a>.patch 386 clone#<hex8:a>", "+ <hex8:a>.patch 396 clone#<hex8:a>", "- sha <hex64:d>"]}
+
+        def lines(a="48e05305", b="48e05305", c="48e05305", size="396", d="ab" * 32):
+            return ["- {}.patch 386 clone#{}".format(a, b), "+ {0}.patch {1} clone#{0}".format(c, size), "- sha " + d]
+        for given in ({}, dict(a="0" * 8, b="0" * 8, c="0" * 8), dict(d="0" * 64)):
+            self.assertEqual(HR.not_named(row, lines(**given)), [], given)
+        # another size, an id that is not the one printed before (in the same line, in the next), one that is no id,
+        # a digest cut short
+        for given in (dict(size="397"), dict(b="48e05306"), dict(c="48e05306"), dict(a="48e0530", b="48e0530", c="48e0530"),
+                      dict(a="48E05305", b="48E05305", c="48E05305"), dict(d="ab" * 31)):
+            self.assertNotEqual(HR.not_named(row, lines(**given)), [], given)
+        # a second line like the first, with another id
+        self.assertNotEqual(HR.not_named(row, lines() + ["- 00000000.patch 386 clone#00000000"]), [])
+
     def test_a_call_that_hangs_is_never_known(self):
         for state in ("timeout", "n/a:windows", "skip:concurrent"):
             code, out = self.run_records({"AT-X (a case)#7/3/1": (("hook", "Stop"), state, ["stdout: a vs b"])}, [self.ROW])
@@ -146,6 +161,10 @@ class Known(unittest.TestCase):
                 got = HR.read_known(path, [])
             self.assertEqual(sorted(got), sorted(r["record"] for r in rows if r.get("leg") in (None, leg)), leg)
             self.assertTrue(got, leg)
+        # drawn digits stand in the patch records' entries alone, whose sizes are written out; no entry takes any text
+        drawn = {r["record"]: r["differs"] for r in rows if "<hex" in json.dumps(r)}
+        self.assertEqual(set(drawn), {"AT-ST-10/2/1", "AT-ST-10b (odd names)/2/1", "HT-EV-01/6/1", "HT-EV-02/2/1"})
+        self.assertFalse([d for ds in drawn.values() for d in ds if "<n>" in d or "<...>" in d])
 
 
 class Alone(unittest.TestCase):

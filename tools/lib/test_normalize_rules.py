@@ -2738,6 +2738,8 @@ class RegexSlowNote(unittest.TestCase):
         self.assertNotEqual(self.two(b=b"40 15\n", rid="U-06#285/36/1"), [])
         self.assertNotEqual(self.two(b=b"40 15\n", path=self.P + "0"), [])
         self.assertNotEqual(self.two(b=b"40 15\n", mode="compare"), [])
+        # a note that stays is told with what it holds
+        self.assertIn("unexpected (b'40 250\\n', and the hook's input has 300 bytes)", self.two(b=b"40 250\n")[0])
 
 
 class AlikeRootsByKnownNumbers(unittest.TestCase):
