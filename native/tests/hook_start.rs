@@ -342,6 +342,14 @@ fn record(nonce: &str, s_ago: f64, more: &str) -> (String, String) {
 
 const CLASSIC_REC: &str = "\"agent_id\":null,\"channel\":\"classic\",\"trigger\":\"auto\",\"resume_pref\":\"sessionstart\",\"midturn\":false,\"tags\":[]";
 
+/// The record of a summary that Claude Code makes ahead, as the mod writes it (plugin/hooks/lib/compact.ts).
+fn precompute(more: &str) -> String {
+    let more = more.replace("classic", "mod-hook");
+    let more = more.replace("\"sessionstart\"", "\"prompt.context\"");
+    let more = more.replace("\"midturn\":false", "\"midturn\":true");
+    more.replace("\"auto\"", "\"precompute\"")
+}
+
 #[test]
 fn after_a_compaction() {
     let w = world("startcomp");
@@ -382,7 +390,7 @@ fn after_a_compaction() {
         .step(go("")),
         rec(base("agent payload"), N1, 5.0, CLASSIC_REC).step(go(",\"agent_id\":\"a1\"")),
         rec(base("old"), N1, 700.0, CLASSIC_REC).step(go("")),
-        rec(base("precompute"), N1, 5.0, &of("auto", "precompute")).step(go("")),
+        rec(base("precompute"), N1, 5.0, &precompute(CLASSIC_REC)).step(go("")),
         rec(
             rec(base("two"), N1, 50.0, CLASSIC_REC),
             N2,
@@ -481,13 +489,7 @@ fn after_a_compaction() {
                 .replace("sessionstart", "prompt.context"),
         )
         .step(go("")),
-        rec(
-            base("native precompute"),
-            N1,
-            5.0,
-            &native.replace("auto", "precompute"),
-        )
-        .step(go("")),
+        rec(base("native precompute"), N1, 5.0, &precompute(&native)).step(go("")),
         rec(
             nat("native two"),
             N2,
@@ -1290,6 +1292,33 @@ fn a_resume_arms_its_block_before_it_waits() {
     in_time(&w, &c, |r| not_armed(r, "asked-git"));
 }
 
+/// The session's earlier process has its record still when a resume first looks, and ends while that waits for
+/// git: the block is laid ready at the second look. While it lives the block stays its own. Both as in Perl.
+#[test]
+fn a_resume_looks_again_when_the_earlier_process_ended() {
+    let w = world("startleaves");
+    let leaves = "[ ! -e \"$HOME/leaves\" ] || mv \"$HOME/leaves\" \"$LEFT\"";
+    program(&w, "git", &format!("{leaves}\n{SLOW_GIT}"));
+    let own = |kind: &str| format!("{PIDS}/999999-1792400000.{kind}-{}.json", &SID[..8]);
+    let body = |more: &str| {
+        format!(
+            "{{\"session_id\":\"{SID}\",{more},\"ts\":\"{}\"}}\n",
+            ago(60.0)
+        )
+    };
+    let path = format!("{}:/usr/bin:/bin", w.at("bin"));
+    let s = env(start("\"resume\"", ",\"cwd\":\"/\""), "PATH", &path);
+    let s = env(env(s, "GIT_S", "0"), "LEFT", &w.at(&own("ended")));
+    let c = |n: &str| {
+        let c = pending(scanned(Case::new(n)));
+        c.file(&own("live"), body("\"host\":\"h\"")).step(s.clone())
+    };
+    let ends = c("it ends").file("home/leaves", body("\"reason\":\"logout\""));
+    let ran = w.same(&[ends, c("it lives")]);
+    assert_eq!(not_armed(&ran[0], "asked-git"), None);
+    assert_eq!(text(&ran[1][0].1, "/resume-pending.json"), waiting());
+}
+
 /// `xcode-select` with so many seconds of sleep.
 #[cfg(target_os = "macos")]
 fn slow_xcode(w: &World, secs: &str) {
@@ -1425,12 +1454,13 @@ wait
 rm -f \"$HOME\"/pid*
 exit 0";
 
-/// Git's side of it: a start's first call waits for its word, inside git's own 2 s.
+/// Git's side of it: a start's first call waits for its word, inside git's own 2 s, and says when it gave up.
 const WAITING_GIT: &str = "case \" $* \" in *' status '*)
   echo $$ >\"$HOME/pid-git$START\"
   : >\"$HOME/at$START\"
   n=0
-  until [ -e \"$HOME/go$START\" ] || [ $n -gt 16 ]; do sleep 0.1; n=$((n+1)); done ;;
+  until [ -e \"$HOME/go$START\" ] || [ $n -gt 16 ]; do sleep 0.1; n=$((n+1)); done
+  [ -e \"$HOME/go$START\" ] || : >\"$HOME/gave-up$START\" ;;
 esac";
 
 /// The records of a compaction that kept Claude Code's own form.
@@ -1476,7 +1506,7 @@ fn beside(tag: &str, cases: &[Beside]) {
     let w = world(tag);
     program(&w, "git", &format!("{WAITING_GIT}\n{SLOW_GIT}"));
     let path = format!("{}:/usr/bin:/bin", w.at("bin"));
-    let (later, body) = record(N2, 1.0, &native_rec().replace("\"auto\"", "\"precompute\""));
+    let (later, body) = record(N2, 1.0, &precompute(&native_rec()));
     let slot = format!(
         "{{\"v\":1,\"ts\":\"{}\",\"seq\":1,\"tasks\":[{{\"id\":\"b1\",\"type\":\"shell\",\"status\":\"running\"}}],\"crons\":[]}}\n",
         ago(60.0)
@@ -1493,7 +1523,7 @@ fn beside(tag: &str, cases: &[Beside]) {
         if b.plan.contains('L') {
             c = c.file("home/later", &body);
         }
-        // the starts of `who`; one whose git was too late for its own 2 s is made again
+        // the starts of `who`, made again when a git gave up waiting or was too late for its own 2 s
         let run = |who: &str| {
             let mut plan = b.plan.to_string();
             for (i, h) in who.chars().enumerate() {
@@ -1510,7 +1540,11 @@ fn beside(tag: &str, cases: &[Beside]) {
             };
             let all = (0..5).map(|_| w.run(Who::Native, &c));
             let mut all = all.map(|r| (outs(&r), r));
-            let quick = all.find(|(o, _)| !o.iter().any(|o| o.contains("ot measured (")));
+            let gave_up = |f: &str| f.starts_with("home/gave-up");
+            let quick = all.find(|(o, r)| {
+                !o.iter().any(|o| o.contains("ot measured ("))
+                    && !r[0].1.iter().any(|f| gave_up(f.0.to_str().unwrap()))
+            });
             quick.unwrap_or_else(|| panic!("{}, {who}: the machine is too slow", b.name))
         };
         let n = b.says.len();
@@ -1611,7 +1645,7 @@ fn a_second_start_after_a_native_compaction_is_as_perls() {
             },
             Beside {
                 name: "a precompute's",
-                recs: vec![(N2, 3.0, native_rec().replace("\"auto\"", "\"precompute\""))],
+                recs: vec![(N2, 3.0, precompute(&native_rec()))],
                 plan,
                 says: &["facts only", "hookSpecificOutput"],
                 seen: &[N2],
@@ -1661,7 +1695,7 @@ fn the_record_of_an_ended_start_is_no_later_ones() {
 /// then the pipe is read.
 const STUCK: &str = "exec 5<&0
 p=\"$HOME/pipe\"
-mkfifo \"$p\"
+mkfifo \"$p\" && [ -p \"$p\" ] || exit 1
 exec 3<>\"$p\"
 perl -MFcntl -e 'sysopen(F, $ARGV[0], O_WRONLY | O_NONBLOCK) or die; for my $n (4096, 1) { 1 while syswrite(F, \"x\" x $n) }' \"$p\"
 \"$@\" <&5 >\"$p\" 3>&- &
@@ -1689,22 +1723,27 @@ fn a_block_is_printed_before_its_rows() {
         let mut s = env(s, "N", N1);
         s.shell = Some(STUCK);
         let c = rec(scanned(Case::new(name)), N1, 5.0, &more).step(s);
-        let r = w.run(Who::Native, &c);
-        let (out, left) = (String::from_utf8_lossy(&r[0].0.1), &r[0].1);
-        assert_eq!(marks(left), (true, true), "{name}");
-        assert!(
-            out.starts_with('x') && out.ends_with("}}\n"),
-            "{name}: {out}"
-        );
-        let row = "\"ev\":\"resume_inject\"";
-        let then = text(left, "home/rows-then");
-        assert!(
-            then.contains("\"ev\":\"measure\"") && !then.contains(row),
-            "{name}: {then}"
-        );
-        assert!(text(left, "home/stamps-then").is_empty(), "{name}");
-        assert!(text(left, CLASSIC).contains(row), "{name}");
-        assert!(!text(left, "/stamps.log").is_empty(), "{name}");
+        in_time(&w, &c, |r| {
+            let (out, left) = (String::from_utf8_lossy(&r[0].0.1), &r[0].1);
+            let row = "\"ev\":\"resume_inject\"";
+            let then = text(left, "home/rows-then");
+            // no slow machine writes a row too early
+            assert!(!then.contains(row), "{name}: {then}");
+            assert!(text(left, "home/stamps-then").is_empty(), "{name}");
+            let good = marks(left) == (true, true)
+                && out.starts_with('x')
+                && out.ends_with("}}\n")
+                && then.contains("\"ev\":\"measure\"")
+                && text(left, CLASSIC).contains(row)
+                && !text(left, "/stamps.log").is_empty();
+            let out = out.trim_start_matches('x');
+            (!good).then(|| {
+                format!(
+                    "marks: {:?}, rows then: {then}, printed: {out}",
+                    marks(left)
+                )
+            })
+        });
     }
 }
 

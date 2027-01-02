@@ -91,9 +91,10 @@ pub fn session_start(c: &mut Call) -> Result<Done, Died> {
     let dir = c.rc.sid_dir();
     // Perl does this after the live record: here nothing that can wait (the machine's id, git) comes before
     // it, so a start that is ended early has laid the block ready
-    if let Some(d) = dir.as_ref().filter(|_| src == "resume") {
-        resumeblock::arm(&mut c.rc, d, &sid);
-    }
+    let kept = match dir.as_ref().filter(|_| src == "resume") {
+        Some(d) => resumeblock::arm(&mut c.rc, d, &sid),
+        None => false,
+    };
     if let (Some(d), Some(p)) = (&dir, &pad) {
         let _ = sidecar_write::note_scratchpad(d, p, &src);
     }
@@ -138,6 +139,10 @@ pub fn session_start(c: &mut Call) -> Result<Done, Died> {
         ]));
         line.push(b'\n');
         util::write_atomic(&util::join(&[d, b"/classic-alive.json"]), &line, 0o600)?;
+    }
+    // once more in Perl's place: the session's earlier process may have ended since
+    if let Some(d) = dir.as_ref().filter(|_| kept) {
+        resumeblock::arm(rc, d, &sid);
     }
     if is(&["startup", "resume"]) {
         version_hint(rc);

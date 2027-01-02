@@ -116,19 +116,26 @@ impl Git for Timed {
     }
 
     fn call(&self, c: &git::Call) -> Option<Outcome> {
+        self.call_cut(c).0
+    }
+
+    fn call_cut(&self, c: &git::Call) -> (Option<Outcome>, bool) {
         let Some(timeout_ms) = for_child(c.timeout_ms) else {
-            return Some(Outcome {
+            let none = Outcome {
                 exit: -1,
                 out: Vec::new(),
                 timed_out: true,
                 ms: 0,
                 started: false,
-            });
+            };
+            return (Some(none), true);
         };
-        git::Host.call(&git::Call {
+        let r = git::Host.call(&git::Call {
             timeout_ms,
             ..c.clone()
-        })
+        });
+        let cut = timeout_ms < c.timeout_ms && r.as_ref().is_some_and(|r| r.timed_out);
+        (r, cut)
     }
 }
 
