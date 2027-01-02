@@ -1281,7 +1281,7 @@ fn letters_digits_and_numbers() {
 }
 
 fn git(dir: &Path, args: &[&str]) {
-    let mut k = Command::new("git");
+    let mut k = common::quiet_git();
     k.arg("-C").arg(dir);
     k.args(["-c", "user.name=T", "-c", "user.email=t@example.invalid"]);
     k.args(args).env("GIT_CONFIG_GLOBAL", "/dev/null");
