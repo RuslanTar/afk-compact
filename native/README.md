@@ -660,10 +660,11 @@ too.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
 - **A session start that is ended early** (src/corelib/hook/start.rs, start_compact.rs): a resume lays its
-  waiting block ready first of all; Perl does it after the live record and git, and here a resume that a live
-  process of the session kept from it tries once more there. Two resumes of one session id at once: Perl may lay
-  the waiting block ready for neither, as each sees the other's live record; here the first lays it ready, and the
-  one that asks for it first gets it.
+  waiting block ready first of all; Perl does it after the live record and git, and here every resume looks once
+  more there, for a block that came or was let go of meanwhile. Two resumes of one session id at once: Perl may lay
+  the waiting block ready for neither, as each sees the other's live record. Here the first lays it ready at its
+  first look, and the one that asks for it first gets it; but where neither could at its first look (the session's
+  earlier process still ran, or had not written the block), both may leave it, as in Perl.
   A compaction's start takes the record's one-time mark (`ss-seen/<nonce>`) before it measures, as in Perl, so
   starts of both helpers beside each other take the same records. One that is ended between that mark and its
   claim (`resume-claimed/<nonce>`): with the mod loaded and its after-step run, the mod gives the block at the
