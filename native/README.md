@@ -632,13 +632,16 @@ too.
 - **Hook watchdog**: exit 0 at the event's `src/hooks.json` timeout minus 0.3 s (the launcher's
   own table; a unit test compares them), 1.7 s for an event not listed.
 - **A session start that is ended early** (src/corelib/hook/start.rs, start_compact.rs): a resume lays its
-  waiting block ready first of all; Perl does it after the live record and git. Two resumes of one session id at
-  once: Perl may leave the waiting block to neither, as each sees the other's live record; here the first gets it.
+  waiting block ready first of all; Perl does it after the live record and git, and here a resume that a live
+  process of the session kept from it tries once more there. Two resumes of one session id at once: Perl may lay
+  the waiting block ready for neither, as each sees the other's live record; here the first lays it ready, and the
+  one that asks for it first gets it.
   A compaction's start takes the record's one-time mark (`ss-seen/<nonce>`) before it measures, as in Perl, so
   starts of both helpers beside each other take the same records. One that is ended between that mark and its
   claim (`resume-claimed/<nonce>`): with the mod loaded and its after-step run, the mod gives the block at the
   next turn, as it asks for the claim alone; else nobody does (no prompt's hook gives it, no later start takes the
-  record), and `resume_undelivered` says so. Both helpers are the same there; the limits below make it rare.
+  record), and a main compaction's is logged as `resume_undelivered` by a pass more than 30 s later. Both helpers
+  are the same there; the limits below make it rare.
   The block is printed right after its claim, before the rows `resume_inject` and `stamps.log`, which can wait for
   another process's lock. A start that is ended at one of them has given its block and lacks a row, so the watcher
   may count no block (A-23) or not know its times; in Perl the block is lost there. Between the claim and the
@@ -652,8 +655,9 @@ too.
   is whole and says when git's state or the GSD scan was not measured, also when only git's last call was cut, the
   one that tells a merge or a rebase (one that took all of git's own 2 s says nothing of them, as in Perl). A cut
   queue has no line, and is not written down as the queue program's fault; one that had all of its own time is. Other sessions' waiting
-  copies stay for a later hook once that time is over. A process's age comes from its start time (macOS
-  kinfo, Linux /proc/<pid>/stat); where there is none (Windows) the time before `main` is not counted. The
+  copies stay for a later hook once that time is over. Where the look for the repository was cut, the live record
+  has no work tree, so another session in that repository may not be told of this one (Perl: when it took 2 s).
+  A process's age comes from its start time (macOS kinfo, Linux /proc/<pid>/stat); where there is none (Windows) the time before `main` is not counted. The
   root checks, their `xcode-select` among them, are not cut: a refused root loses the hook's rows. The other
   events keep their own budgets.
 - **A caught signal leaves without a stdout flush** (`exit::catch_signals`, `child_wait`):
