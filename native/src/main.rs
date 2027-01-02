@@ -24,11 +24,13 @@
 
 mod args;
 mod corelib;
-/// The two files of the Windows entry (src/entry/main.rs, a program of its own) that this one uses too.
+/// The files of the Windows entry (src/entry/main.rs, a program of its own) that this one uses too.
 mod entry {
+    pub mod border;
     pub mod form;
     #[cfg(windows)]
     pub mod owner;
+    pub mod table;
 }
 mod exit;
 mod jsonc;
@@ -297,6 +299,7 @@ fn main() {
         exit::exit(code);
     }
     let Some(sub) = find(name) else { usage() };
+    let argv = args::operands(argv);
     if sub.name == "hook" {
         exit::install(exit::Mode::Hook, "hook");
         let event = argv.get(1).map(|e| e.as_encoded_bytes()).unwrap_or(b"");

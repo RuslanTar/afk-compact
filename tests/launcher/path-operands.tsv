@@ -1,0 +1,42 @@
+# The paths among a call's words on each side of Git Bash's border (SPEC.md, CMD-3), words parted by `|`. Columns
+# (tab-separated): what the call was given; what Git Bash's Perl gets of it (`=`: the same); `back` when the native
+# helper's reading of the second gives the first again. Held to native/src/entry/border.rs by its own test and to
+# the sh launcher's store_operand by tools/lib/test_launcher_cases.py.
+given	perl	back
+auto|sent|--dir|C:/w x/.watch|--json|{}	auto|sent|--dir|/c/w x/.watch|--json|{}	back
+auto|sent|--dir=C:/w	auto|sent|--dir=/c/w	back
+risk|--cmd-file|D:/t/a b.txt|--cwd|C:/	risk|--cmd-file|/d/t/a b.txt|--cwd|/c/	back
+measure|C:/h.md	measure|/c/h.md	back
+measure|--all|C:/h.md|--copy=C:/c	measure|--all|/c/h.md|--copy=/c/c	back
+measure|--nonce|C:/h.md|C:/i.md	measure|--nonce|C:/h.md|/c/i.md	back
+locate|--arg=C:/h.md	locate|--arg=/c/h.md	back
+restart|gate|--launch|C:/l|--job-dir|C:/j|--short|C:/s	restart|gate|--launch|/c/l|--job-dir|/c/j|--short|C:/s	back
+evidence|--keep|C:/a|C:/b|r|--stage|C:/s|C:/no	evidence|--keep|/c/a|/c/b|r|--stage|/c/s|C:/no	back
+evidence|--keep=C:/a|C:/b	evidence|--keep=/c/a|/c/b	back
+evidence|--keep|C:/a|--|C:/no	evidence|--keep|/c/a|--|C:/no	back
+restore-evidence|C:/h.md|--to|C:/d	restore-evidence|/c/h.md|--to|/c/d	back
+handoff|read|--part|1|C:/h.md	handoff|read|--part|1|/c/h.md	back
+stash|--|C:/x|--dir|C:/y	stash|--|/c/x|--dir|/c/y	back
+stash|Z:/é中/$HOME/*/`x`	stash|/z/é中/$HOME/*/`x`	back
+pin|--resumed-from|c:\t\a b	pin|--resumed-from|/c/t/a b	-
+stash|\\?\C:\x	stash|/c/x	-
+stash|\\?\UNC\srv\s\x	stash|//srv/s/x	-
+stash|\\srv\s\x\	stash|//srv/s/x/	-
+stash|C:\a\\b/	stash|/c/a//b/	-
+stash|q:/x	stash|/q/x	-
+begin|--topic|C:/x	=	-
+begin|--topic=C:/x	=	-
+queue-add|--question|C:/x or D:/y?	=	-
+begin|--topic|--cwd|C:/x	=	-
+log|--json|C:/x|C:/y	=	-
+auto|sent|--json|C:/x	=	-
+receipt|--bg|C:/x	=	-
+risk|--cmd-file|C:x|--cwd|rel/x	=	-
+ident|C:/x	=	-
+settings|set|C:/x	=	-
+auto|--unknown|C:/x|C:/y	=	-
+auto|--dir copy|C:/x	=	-
+auto|--arg claude=C:/x	=	-
+C:/x	=	-
+stash|--dir	=	-
+stash||//srv/s/x|/tmp/x|C:|x\y	=	-

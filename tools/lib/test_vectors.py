@@ -143,8 +143,8 @@ class Branch(unittest.TestCase):
         # 9133 with OV-01 to OV-10; 9140 with auto-resume's seven new case.json files, 9142 with
         # tests/scenarios/auto-interrupt-race.json and auto-reserve-race.json; 9150 with AT-AP-34 and AT-AP-36 to AT-AP-42;
         # 9158 since AT-AP-42 is split by topic into AT-AP-42 to AT-AP-50, 9159 with AT-AP-51, 9160 with AT-AP-52;
-        # 9161 with tests/windows/kit/p-steps.json; 9165 with HT-PR-05's case.json, two Windows entry cases and replay-known.json
-        want = {"json_roundtrip": 9165, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
+        # 9161 with tests/windows/kit/p-steps.json
+        want = {"json_roundtrip": 9169, "jsonc_bytes": 11, "sha_vectors": 15, "stamp_spec": 6, "secret_corpus": 127,
                 "detect_tsv": 141, "settings_prod": 18, "repo_check": 6, "roots_guard": 55, "bd2_pins": 56, "assemble_goldens": 338,
                 "handoff_turn_api": 9, "assembly_runtime_fill": 3}
         self.assertEqual(sorted(want), sorted(VC.BUILTINS))

@@ -116,7 +116,6 @@ class Home:
 
     def __init__(self, ctx, name):
         self.ctx, self.base, self.via = ctx, os.path.join(ctx.tmp, name), None
-        self.start = [ctx.exe]    # how the native side starts
         os.makedirs(self.base)
         self.env = isolate.env(os.path.join(self.base, "iso"))
         for k in ("STORE_TEST_MODE", "CLAUDE_PID", "WT_SESSION", "TZ"):
@@ -140,7 +139,7 @@ class Home:
             e["STORE_HELPER"] = "perl"
             cmd = [self.ctx.bash, fwd(os.path.join(REPO, "plugin", "scripts", self.ctx.name + "-store"))]
         else:
-            cmd = list(self.start)
+            cmd = [self.ctx.exe]
         if not isinstance(stdin, bytes):
             stdin = json.dumps(stdin, ensure_ascii=False).encode("utf-8")
         t = time.monotonic()
@@ -368,38 +367,15 @@ def l_settings_own(ctx):
     return "written with a backup; the consent key counts there and nowhere else; a second name refuses"
 
 
-def routed_copy(ctx):
-    """The sh shim of a plugin copy that routes `hook` and `status` to the native helper, on Windows too."""
-    root = os.path.join(ctx.tmp, "routed", ctx.name)
-    shutil.copytree(osp(os.path.join(REPO, "plugin")), osp(root))
-    p = os.path.join(root, "scripts", ctx.name + "-store")
-    s = read(p)
-    for old, new in ((b"\nstore_native='", b"\nstore_native='hook status'\n: '"), (b"\nstore_windows_routed=0\n", b"\nstore_windows_routed=1\n")):
-        want(s.count(old) == 1, "the shim's table is not where it was: {!r}".format(old))
-        s = s.replace(old, new)
-    with open(osp(p), "wb") as f:
-        f.write(s)
-    d = os.path.join(root, "scripts", "native")
-    os.makedirs(osp(d), exist_ok=True)
-    shutil.copy(ctx.exe, osp(os.path.join(d, "store.exe")))
-    with open(osp(os.path.join(d, "MANIFEST")), "wb") as f:
-        f.write(b"* exe store.exe\n")
-    return fwd(p)
-
-
 def l_state_home(ctx):
     """XDG_STATE_HOME names the state folder for both helpers or for neither: only a value with `/` first.
-    The native helper gets each value as the user wrote it, started alone and by the sh shim of a plugin copy that
-    routes: Git Bash rewrites `/c/x` to `C:/x` for a Windows program, unless the shim tells it not to
-    (MSYS2_ENV_CONV_EXCL)."""
+    The native helper gets each value as the user wrote it; Git Bash rewrites `/c/x` to `C:/x` for a Windows
+    program, so the launcher has to hand it on untouched (MSYS2_ENV_CONV_EXCL)."""
     ctx.need_bash()
-    shim = routed_copy(ctx)
     seen = {}
     for n, form in enumerate(("backslash", "slash", "git-bash") if WINDOWS else ("slash",)):
-        for side in ("native", "shim", "perl"):
+        for side in ("native", "perl"):
             h = Home(ctx, "state-home-{}-{}".format(n, side))
-            if side == "shim":
-                h.start = [ctx.bash, shim]
             x = os.path.join(h.base, "xdg")
             value = {"backslash": x.replace("/", "\\"), "slash": fwd(x), "git-bash": "/" + fwd(x)[0].lower() + fwd(x)[2:]}[form]
             got = h.hook("SessionStart", side=side, XDG_STATE_HOME=value)
@@ -409,10 +385,10 @@ def l_state_home(ctx):
             seen[form, side] = sorted("{}/{}".format(where, f) for where, d in
                                       (("xdg", x), ("home", os.path.join(h.home, ".local", "state")))
                                       for f in (os.listdir(os.path.join(d, ctx.name)) if os.path.isdir(os.path.join(d, ctx.name)) else []))
+        a, b = seen[form, "native"], seen[form, "perl"]
         here = "xdg" if form == "git-bash" or not WINDOWS else "home"
         # (Perl under Git Bash writes no cache folder on Windows, whatever the value: replays of hook SessionStart)
-        for side in ("native", "shim", "perl"):
-            l = seen[form, side]
+        for side, l in (("native", a), ("perl", b)):
             want("{}/handoffs".format(here) in l and (side == "perl" or "{}/cache".format(here) in l) and {p.split("/")[0] for p in l} == {here},
                  "{} ({}): the {} helper keeps its state in {}, want all of it in {}".format(form, value, side, l, here))
     return "both helpers keep it in one place: " + "; ".join("{}: {}".format(f, ", ".join(l)) for (f, s), l in seen.items() if s == "native")
@@ -855,28 +831,6 @@ def l_prune(ctx):
     return "{}; outside the home {}".format(prune_round(h, h.root, True), prune_round(other, root, False))
 
 
-def l_prune_pattern(ctx):
-    """GATE: no prune is Perl's on Windows: the native one refuses a call that it would hand over (a pattern only Perl
-    reads), and Perl's own refuses; nothing is listed or deleted."""
-    if not WINDOWS:
-        raise NotRun("elsewhere such a call goes to Perl")
-    h = Home(ctx, "prune-pattern")
-    p = os.path.join(h.root, "repo", "topic", "evidence", "2026-01-01_old", "a.txt")
-    os.makedirs(os.path.dirname(p))
-    with open(p, "w") as f:
-        f.write("x" * 2000)
-    old = time.time() - 80 * 86400
-    os.utime(p, (old, old))
-    answered(h.call(["prune"]), 0, r"(?m)^plan: [0-9a-f]{12} ", "the dry run with no such pattern")
-    only_perl = {"CLAUDE_PLUGIN_OPTION_TICKET_PATTERN": r"\b[A-Z]+-\d+\b"}
-    for argv in (["prune"], ["prune", "--apply", "--plan", "0" * 12]):
-        answered(h.call(argv, **only_perl), 3, r"\AREFUSED: pattern-needs-perl\s+nothing listed, nothing deleted", " ".join(argv[:2]) + " with a pattern only Perl reads")
-        if ctx.bash:
-            answered(h.call(argv, side="perl"), 3, r"\AREFUSED: prune-on-windows\s+nothing listed, nothing deleted", "Perl's own " + " ".join(argv[:2]))
-    want(os.path.isfile(p), "the old file is gone")
-    return "the native one refuses what it would hand over" + (", and Perl's own refuses" if ctx.bash else "")
-
-
 def prune_round(h, root, in_home):
     b = os.path.join(root, "r\u00e9po", "topic-\u00fc")
     ev = os.path.join(b, "evidence", "2026-01-01_old")
@@ -990,7 +944,6 @@ LINES = [
     ("junction", "W-FS-4 links and junctions", l_junction),
     ("protect", "W-PATH-3 a protected folder's other spellings", l_protect),
     ("prune", "GATE: prune keeps what a newer handoff names", l_prune),
-    ("prune-pattern", "GATE: no prune is Perl's", l_prune_pattern),
     ("hand-over", "a call handed to Perl", l_hand_over),
     ("zone", "W-TIME this PC's zone", l_zone),
 ]

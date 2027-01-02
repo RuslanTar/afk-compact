@@ -1427,7 +1427,7 @@ class Replayer:
                     if e["path"] in was and e.get("sha") and blobs.has(was[e["path"]]):
                         e["sha"] = mem.put(replay_os.same_watch_mb(blobs.get(was[e["path"]]), mem.get(e["sha"])))
         diffs = normalize.diff_records(rec, Layered(mem, blobs), actual, Layered(mem, blobs), self.rules, self.used, pre=False,
-                                       stock_refresh=oracle, windows=WINDOWS, times=secs, native=self.native)
+                                       stock_refresh=oracle, windows=WINDOWS, times=secs)
         if diffs and self.native and WINDOWS and rec["call"][:1] == ["restart"] and b'"unsupported-os"' in out:
             return "n/a:windows", ["its answer is that a restart is not offered on Windows (unsupported-os, as Perl's "
                                    "restart.pm gives it there)"]
@@ -1449,7 +1449,7 @@ class Replayer:
                                             "that explains it: " + timing[1:]] + diffs[1:]
             rec2, extra, k, n = adj
             rest = normalize.diff_records(rec2, Layered(extra, blobs), actual, Layered(mem, blobs), self.rules, {}, pre=False,
-                                          stock_refresh=oracle, windows=WINDOWS, times=secs, native=self.native)
+                                          stock_refresh=oracle, windows=WINDOWS, times=secs)
             if rest:
                 return "fail", rest[:1] + ["(left after setting aside the budget run-out from sweep row {} of {}: {}".format(
                     k + 1, n, timing[1:])] + rest[1:]
@@ -1632,9 +1632,9 @@ class Replayer:
             env["STORE_HELPER"] = helper
         elif self.is_stock:
             env["STORE_HELPER"] = "perl"    # a cmd= reference runs the launcher: Perl for every call
-        elif self.native and env.get("STORE_HELPER") == "perl":
-            # the recording named Perl (run.pl --mode perl, or a case such as HOOK-LAZY-02); a native program
-            # under cmd= reads the value as a call handed over already, and hands none to Perl (handover.rs, "No loop")
+        elif env.get("STORE_HELPER") == "perl":
+            # the recording's run picked Perl (run.pl --mode perl); a native program under cmd= reads the
+            # value as a call handed over already, and refuses one that belongs to Perl
             del env["STORE_HELPER"]
         if self.args.fake_hints:
             env["STORE_REPLAY_RECORD"] = path

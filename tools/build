@@ -37,9 +37,11 @@ src/native/routing.json (`native` subcommands, `windows_routed`), the native man
 the hook watchdog table (each src/hooks.json timeout minus 0.3 s). Lines between
 `# @test-build-begin` and `# @test-build-end` go only into a test build, which also gets the
 call recorder (src/recorder.pl, kept behind the script's last `exit` and run with `perl -x`).
+Lines between `# @routed-begin` and `# @routed-end` go only into a launcher whose `windows_routed` is set.
 scripts/native/MANIFEST is rendered from src/native/MANIFEST when that file exists. It is
 refused with a CR or with no final LF, and, while `windows_routed` is set, without a usable line
-for both windows-amd64 and windows-arm64 (tests/launcher/SPEC.md MAN-1, TGT-1).
+for both windows-amd64 and windows-arm64 (tests/launcher/SPEC.md MAN-1, TGT-1). `windows_routed` is
+refused while the mod's WINDOWS_ROUTING or the form of src/hooks.json says otherwise (tools/lib/winswitch.py).
 
 The marketplace entry: src/marketplace.json, whose source is ./plugin, the plugin as committed. When
 src/native/release.json names a published zip of the plugin (`version`, `url`, `sha256`; the url may
@@ -82,6 +84,7 @@ sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import checkout  # noqa: E402  (the one "git checkout of its own" test)
+import winswitch  # noqa: E402  (the parts of the Windows switch)
 import hostrun  # noqa: E402  (Git for Windows' folder, for its perl)
 STATE = "tools/build.state"
 COMMENT = re.compile(r"[ \t]*<!--.*?-->", re.S)
@@ -117,6 +120,8 @@ RECORDER_SRC = "src/recorder.pl"
 RECORDER_END = "STORE_RECORDER"
 TEST_BEGIN = "# @test-build-begin"
 TEST_END = "# @test-build-end"
+ROUTED_BEGIN = "# @routed-begin"
+ROUTED_END = "# @routed-end"
 SHIPPED_NEVER = ("STORE_RECORD_DIR", "STORE_RECORD_INNER", "record-calls", "perl -x", RECORDER_END, "{{recorder}}")
 # The native helper's settings table, made from the Perl helper's settings.pm (settings_table()).
 SETTINGS_LIB = "plugin/helper/lib"
@@ -806,7 +811,7 @@ def plan(brand, test_build=False, local=False):
     out["plugin/{}/{}-store".format(LAUNCHER_DIR, name)] = (launcher_text(brand, test_build), EXEC)
     out["plugin/{}/native-probe.pl".format(LAUNCHER_DIR)] = (read("src/native-probe.pl"), PLAIN)
     manifest = native_manifest()
-    check_windows_rows(manifest, routing()[1])
+    check_windows(manifest, out["plugin/hooks/hooks.json"][0])
     if manifest is not None:
         out["plugin/" + NATIVE_MANIFEST] = (manifest, PLAIN)
     # The opt-in restart launcher: beside the helper launcher, never in a
@@ -849,61 +854,19 @@ def native_manifest():
         die("{}: not UTF-8: {}".format(MANIFEST_SRC, e))
 
 
-WINDOWS_TARGETS = ("windows-amd64", "windows-arm64")
-MANIFEST_KINDS = {"exe": 1, "interp": 3}    # the fields after the kind that each kind uses (MAN-2, MAN-3)
-
-
-def check_windows_rows(manifest, windows_routed):
-    """While windows_routed is 1, the manifest must give both Windows targets a usable line
-    (tests/launcher/SPEC.md TGT-1): both entries treat the windows-amd64 and windows-arm64 rows as
-    one unit, so a manifest without both would send every Windows call to Perl, and a shipped one
-    that the two entries read differently would split Perl and native on one machine (W-LOCK-4).
-    A line is read as the launchers read it (MAN-1): fields split at blanks, blank and `#` lines
-    skipped, the first line whose target is that target or `*` wins; it must name a known kind
-    with its fields, and a file that no entry refuses on its face (windows_file_problem). Whether
-    that file exists and can start is the entries' check at run time."""
-    if windows_routed != 1:
-        return
-    if manifest is None:
-        die("{}: missing, while {} sets windows_routed (a line for {} is needed)".format(
-            MANIFEST_SRC, ROUTING_SRC, " and ".join(WINDOWS_TARGETS)))
-    for target in WINDOWS_TARGETS:
-        line = None
-        for raw in manifest.split("\n"):
-            f = [x for x in re.split(r"[ \t]+", raw) if x]    # the sh `read` with the default IFS
-            if f and not f[0].startswith("#") and f[0] in (target, "*"):
-                line = f
-                break
-        if line is None:
-            die("{}: no line for {}, while {} sets windows_routed (TGT-1: both Windows rows or neither)".format(
-                MANIFEST_SRC, target, ROUTING_SRC))
-        if len(line) < 2 or line[1] not in MANIFEST_KINDS or len(line) < 2 + MANIFEST_KINDS[line[1]]:
-            die("{}: the line for {} is not `exe <file>` or `interp <command> <min-version> <script>`: {}".format(
-                MANIFEST_SRC, target, " ".join(line)))
-        f = line[2] if line[1] == "exe" else line[4]
-        why = windows_file_problem(f, line[1])
-        if why:
-            die("{}: the line for {} names {}: {}, so every Windows call would run in Perl (TGT-1)".format(
-                MANIFEST_SRC, target, f, why))
-
-
-WINDOWS_DRIVE = re.compile(r"^[A-Za-z]:")
-
-
-def windows_file_problem(f, kind):
-    """Why the entries refuse this file field of a Windows line (None: they read it), as
-    tests/launcher/SPEC.md says: MAN-4 (relative to the manifest's folder: not absolute, no drive,
-    no `..` part, with `\\` a separator as well as `/`) and, for an `exe` line, MAN-2 (the Windows
-    entry runs only a name that ends in `.exe`)."""
-    if f.startswith(("/", "\\")):
-        return "an absolute path (MAN-4)"
-    if WINDOWS_DRIVE.match(f):
-        return "a path with a drive (MAN-4)"
-    if ".." in re.split(r"[/\\]", f):
-        return "a path with a `..` part (MAN-4)"
-    if kind == "exe" and not f.lower().endswith(".exe"):
-        return "a name that does not end in .exe (MAN-2)"
-    return None
+def check_windows(manifest, hooks):
+    """The parts of the Windows switch (tools/lib/winswitch.py) agree: src/native/routing.json, the mod's
+    WINDOWS_ROUTING and the form of src/hooks.json. Once it is on, a src/native/MANIFEST that is there has a
+    usable line for both Windows targets (tests/launcher/SPEC.md TGT-1). None is needed: tools/release writes
+    the one that ships, and tools/gates checks that."""
+    routed = routing()[1] == 1
+    mod = os.path.join(REPO, "plugin", *winswitch.MOD.split("/"))
+    bad = winswitch.source_problems(routed, read("plugin/" + winswitch.MOD) if os.path.exists(mod) else None, hooks)
+    if bad:
+        die("{}: {}".format(ROUTING_SRC, "; ".join(bad)))
+    why = winswitch.manifest_problem(manifest) if routed and manifest is not None else None
+    if why:
+        die("{}: {}, while {} sets windows_routed".format(MANIFEST_SRC, why, ROUTING_SRC))
 
 
 def routing():
@@ -947,12 +910,15 @@ def entry_rs(brand):
     if not rows or not default:
         die("{}: no watchdog times in the launcher's table".format(ENTRY_RS))
     ms = lambda t: round(float(t) * 1000)
+    mark = winswitch.MARK.format(wr, winswitch.digest(wr == 1, subs, rows + [("*", default.group(1))]))
     return "".join([
         ts_header("{} and src/hooks.json".format(ROUTING_SRC)).replace("// ", "//! ", 1),
         "\n/// The subcommands the native helper runs (SEL-3).\n#[rustfmt::skip]\n",
         "pub const NATIVE: &[&str] = {};\n".format(rs_strs(subs.split())),
         "\n/// Whether Windows routes to it at all (TGT-3).\n",
         "pub const WINDOWS_ROUTED: bool = {};\n".format("true" if wr else "false"),
+        "\n/// This table's digest, which the program holds so that tools/gates can tell it from another's (tools/lib/winswitch.py).\n",
+        "pub const MARK: &str = {};\n".format(rs_str(mark)),
         "\n/// A hook's watchdog: its event's timeout minus 0.3 s, in ms (HOOK-4).\n",
         "pub fn watchdog_ms(event: &str) -> i64 {\n    match event {\n",
         "".join("        {} => {},\n".format(rs_str(ev), ms(t)) for ev, t in rows),
@@ -974,21 +940,22 @@ def probe_times(brand):
     return str(full), " | ".join(str(n) for n in range(least, full + 1)), "{:.1f}".format(least / 10)
 
 
-def test_blocks(text, keep, src):
-    """The text with its test-build blocks (TEST_BEGIN ... TEST_END lines) kept without their
-    marker lines (a test build), or left out with them (every other build)."""
+def blocks(text, keep, src, begin=TEST_BEGIN, end=TEST_END, what="a test-build block"):
+    """The text with its blocks between the lines `begin` and `end` kept without these lines, or left
+    out with them: what a test build alone holds (TEST_*), and what the launcher holds only once
+    Windows routes (ROUTED_*), so that until then its text is the one without it."""
     out, inside = [], False
     for no, line in enumerate(text.split("\n"), 1):
         s = line.strip()
-        if s in (TEST_BEGIN, TEST_END):
-            if (s == TEST_BEGIN) == inside:
-                die("{}:{}: {} {}".format(src, no, s, "inside a test-build block" if inside else "without a begin line"))
-            inside = s == TEST_BEGIN
+        if s in (begin, end):
+            if (s == begin) == inside:
+                die("{}:{}: {} {}".format(src, no, s, "inside " + what if inside else "without a begin line"))
+            inside = s == begin
             continue
         if keep or not inside:
             out.append(line)
     if inside:
-        die("{}: a test-build block has no {} line".format(src, TEST_END))
+        die("{}: {} has no {} line".format(src, what, end))
     return "\n".join(out)
 
 
@@ -998,7 +965,8 @@ def launcher_text(brand, test_build=False):
     is not a test build must hold none of SHIPPED_NEVER."""
     name = brand["name"]
     subs, wr = routing()
-    text = test_blocks(render(read("src/launcher.tmpl"), name), test_build, "src/launcher.tmpl")
+    text = blocks(render(read("src/launcher.tmpl"), name), test_build, "src/launcher.tmpl")
+    text = blocks(text, wr == 1, "src/launcher.tmpl", ROUTED_BEGIN, ROUTED_END, "a routed block")
     fills = [("{{native_subs}}", subs), ("{{windows_routed}}", str(wr)),
              ("{{native_manifest}}", NATIVE_MANIFEST), ("{{hook_watchdog}}", hook_watchdog(brand)),
              ("{{probe_tenths}}", probe_times(brand)[0]), ("{{probe_left}}", probe_times(brand)[1]),

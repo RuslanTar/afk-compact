@@ -15,7 +15,7 @@ use crate::args::{self, SidForm};
 use crate::corelib::paths;
 use crate::corelib::rc::{Init, RunCtx};
 use crate::corelib::settings::Source;
-use crate::corelib::util;
+use crate::corelib::{spelled, util};
 use crate::jsonc::{PStr, Val};
 use crate::plat::fs;
 use crate::proc::ident::{self, Claude};
@@ -206,12 +206,14 @@ impl Sctx {
                     continue;
                 }
                 let path = glue(&[&dir, &"/", &f]);
+                let mut data = sutil::read_object(&path).unwrap_or(Val::Map(Vec::new()));
+                spelled::turn(&mut data, &spelled::RECORD, spelled::To::Host);
                 out.push(Record {
                     pid: pid.to_vec(),
                     epoch: epoch.to_vec(),
                     live,
                     sid8: s8.to_vec(),
-                    data: sutil::read_object(&path).unwrap_or(Val::Map(Vec::new())),
+                    data,
                     path,
                 });
                 seen.push(f);

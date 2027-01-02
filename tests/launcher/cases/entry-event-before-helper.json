@@ -1,0 +1,59 @@
+{
+ "id": "entry-event-before-helper",
+ "spec": [
+  "CMD-2",
+  "HOOK-5"
+ ],
+ "tags": [
+  "windows",
+  "slow"
+ ],
+ "note": "Ctrl-Break while the entry still asks Perl for its version: no helper is started. A command ends with 143 and no refusal (step 1), a hook with 0 and no row of a missing helper (step 2)",
+ "steps": [
+  {
+   "argv": [
+    "status"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "pid:$WORK/pids slow-check"
+   },
+   "signal": {
+    "after_ms": 300,
+    "sig": "CTRL_BREAK"
+   },
+   "expect": {
+    "exit": 143,
+    "stdout": "",
+    "stderr_empty": true,
+    "note": null
+   }
+  },
+  {
+   "argv": [
+    "hook",
+    "Stop"
+   ],
+   "stdin": "{\"session_id\":\"$SID\"}",
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_NATIVE_SUBS": "",
+    "STUB_DO": "pid:$WORK/pids slow-check"
+   },
+   "signal": {
+    "after_ms": 300,
+    "sig": "CTRL_BREAK"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout": "",
+    "stderr_empty": true,
+    "note": null,
+    "glob_count": {
+     "$HOME/.local/state/$NAME/handoffs/.watch/*": 0
+    }
+   }
+  }
+ ]
+}

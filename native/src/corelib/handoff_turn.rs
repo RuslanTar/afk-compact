@@ -12,7 +12,7 @@
 use super::bucket;
 use super::ctx::Ctx;
 use super::rc::RunCtx;
-use super::util;
+use super::{spelled, util};
 use crate::jsonc::{self, Num, PStr, Val};
 use crate::plat::fs::{self, Died};
 use crate::rx::Hay;
@@ -44,6 +44,11 @@ fn read_line(path: &[u8]) -> Option<Vec<u8>> {
     let raw = fs::read_file(path, Some(8192))?;
     let line = util::trim_end(&PStr::bytes(&raw)).b;
     (!line.is_empty()).then_some(line)
+}
+
+/// The path such a file holds, the stage's or the handoff's: the other helper's too (spelled.rs).
+fn read_path(path: &[u8]) -> Option<Vec<u8>> {
+    read_line(path).map(|p| spelled::own(&PStr::bytes(&p)).b)
 }
 
 /// A file made exclusively with one line; false when it is there already.
@@ -150,7 +155,7 @@ pub fn bind_stage(sid_dir: &[u8], ht: &[u8], stage: &[u8]) -> Result<(Vec<u8>, b
     if put(&f, stage)? {
         return Ok((stage.to_vec(), false));
     }
-    Ok((read_line(&f).unwrap_or_else(|| stage.to_vec()), true))
+    Ok((read_path(&f).unwrap_or_else(|| stage.to_vec()), true))
 }
 
 /// handoff_turn::mark_published: true and the path when this call claimed the turn, else false and
@@ -164,12 +169,12 @@ pub fn mark_published(sid_dir: &[u8], ht: &[u8], path: &[u8]) -> Result<(bool, V
     if crate::skills::sutil::write_excl(&PStr::bytes(&f), &line, 0o600)? {
         return Ok((true, path.to_vec()));
     }
-    Ok((false, read_line(&f).unwrap_or_else(|| path.to_vec())))
+    Ok((false, read_path(&f).unwrap_or_else(|| path.to_vec())))
 }
 
 /// handoff_turn::published_of.
 pub fn published_of(sid_dir: &[u8], ht: &[u8]) -> Option<Vec<u8>> {
-    valid_ht(ht).then(|| read_line(&file(sid_dir, ht, "published")))?
+    valid_ht(ht).then(|| read_path(&file(sid_dir, ht, "published")))?
 }
 
 /// handoff_turn::close_ht, `why` one of CLOSE_WHY: false when it is closed already.
@@ -184,13 +189,15 @@ pub fn supersede(sid_dir: &[u8], ht: &[u8], nonce: &[u8]) -> Result<bool, Died> 
 
 /// handoff_turn::stage_of.
 pub fn stage_of(sid_dir: &[u8], ht: &[u8]) -> Option<Vec<u8>> {
-    valid_ht(ht).then(|| read_line(&file(sid_dir, ht, "stage")))?
+    valid_ht(ht).then(|| read_path(&file(sid_dir, ht, "stage")))?
 }
 
 /// A stage's settings.json when it is a JSON object.
 fn stage_meta(stage: &[u8]) -> Option<Val> {
     let raw = fs::read_file(&util::join(&[stage, b"/settings.json"]), Some(262_144))?;
-    jsonc::decode(&raw).ok().filter(util::is_hash)
+    let mut m = jsonc::decode(&raw).ok().filter(util::is_hash)?;
+    spelled::turn_stage(&mut m, spelled::To::Host);
+    Some(m)
 }
 
 /// `[a-z0-9]+(?:-[a-z0-9]+)*`.
@@ -311,7 +318,7 @@ fn turn_lines(mut line: impl FnMut(&str) -> Option<Vec<u8>>) -> (Option<Vec<u8>>
 /// handoff_turn::state. A staged draft comes before `superseded`: the next window still needs its
 /// finish command.
 pub fn state(rc: &RunCtx, sid_dir: &[u8], ht: &[u8]) -> State {
-    if let Some(p) = read_line(&file(sid_dir, ht, "published")) {
+    if let Some(p) = read_path(&file(sid_dir, ht, "published")) {
         return if published_ok(rc, sid_dir, ht, &p) {
             State::Published(p)
         } else {
@@ -322,6 +329,7 @@ pub fn state(rc: &RunCtx, sid_dir: &[u8], ht: &[u8]) -> State {
         return State::None;
     }
     let (bound, superseded) = turn_lines(|ext| read_line(&file(sid_dir, ht, ext)));
+    let bound = bound.map(|s| spelled::own(&PStr::bytes(&s)).b);
     if let Some(stage) = bound.filter(|s| fs::path(s).is_dir()) {
         let body = fs::read_file(&util::join(&[&stage, b"/body.md"]), Some(1 << 20));
         let meta = stage_meta(&stage).unwrap_or(Val::Map(Vec::new()));

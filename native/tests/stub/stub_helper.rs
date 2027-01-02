@@ -1,7 +1,7 @@
 //! The stub helper of the launcher cases on Windows: tests/launcher/SPEC.md section 11, as
 //! tests/launcher/stub-helper is for a shell. Its own file name picks the role (helper, perl, node).
 
-#![allow(clippy::disallowed_methods)]
+#![allow(clippy::disallowed_methods, clippy::zombie_processes)]
 
 use std::io::{Read, Write};
 use std::time::Duration;
@@ -48,6 +48,11 @@ fn main() {
     if role == "perl" {
         args = msys::args().unwrap_or(args);
     }
+    if args == ["sleep"] {
+        // the child of `leave-child`, `slow-child` and `wait-signals`
+        std::thread::sleep(Duration::from_secs(30));
+        return;
+    }
     let orders = env("STUB_DO");
     let orders: Vec<&str> = orders.split_whitespace().collect();
     let first = |args: &[String]| args.first().cloned().unwrap_or_default();
@@ -65,6 +70,12 @@ fn main() {
             if first(&args) == "-e" {
                 let code = args.get(1).cloned().unwrap_or_default();
                 if code == CHECK {
+                    if orders.contains(&"slow-check") {
+                        if let Some(f) = orders.iter().find_map(|o| o.strip_prefix("pid:")) {
+                            append(f, &format!("{}\n", std::process::id()));
+                        }
+                        std::thread::sleep(Duration::from_secs(5));
+                    }
                     std::process::exit(i32::from(old));
                 }
                 if code.contains("$]") {
@@ -85,11 +96,13 @@ fn main() {
                 if let Some(n) = version.strip_prefix("exit:") {
                     std::process::exit(n.parse().unwrap());
                 }
-                let v = match version.as_str() {
+                let (version, more) = version.split_once(" flood:").unwrap_or((&version, "0"));
+                let v = match version {
                     "" => "v20.11.1",
                     v => v,
                 };
                 say(format!("{v}\n").as_bytes());
+                say(&vec![b'x'; more.parse().unwrap()]);
                 return;
             }
             say(format!("node {}\n", first(&args)).as_bytes());
@@ -141,6 +154,12 @@ fn main() {
             "kill" => std::process::exit(137),
             "hang" | "ignore-term" => std::thread::sleep(Duration::from_secs(30)),
             "slow-child" | "wait-signals" => wait(word == "wait-signals", pids),
+            // it keeps this process's streams open
+            "leave-child" => {
+                let me = std::env::current_exe().unwrap();
+                let c = std::process::Command::new(me).arg("sleep").spawn().unwrap();
+                append(pids.unwrap(), &format!("{}\n", c.id()));
+            }
             _ => {}
         }
     }
@@ -152,7 +171,6 @@ fn wait(own: bool, pids: Option<&str>) {
     console::watch();
     let mut c = std::process::Command::new(std::env::current_exe().unwrap())
         .arg("sleep")
-        .env("STUB_DO", "hang")
         .stdout(std::process::Stdio::null())
         .spawn()
         .unwrap();
