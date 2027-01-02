@@ -2883,20 +2883,20 @@ plugin/helper/lib/skills/risk.pm:491	_defined_target	1	match	-	-	-	-	-	-	-	linea
 plugin/helper/lib/skills/risk.pm:515	_build_dirty	1	subst	-	-	-	-	-	-	-	linear	-	s/\A.* -> //		$p =~ s/\A.* -> //;
 plugin/helper/lib/skills/risk.pm:516	_build_dirty	1	subst	g	-	-	-	-	-	-	linear	-	s/\A"|"\z//g		$p =~ s/\A"|"\z//g;
 plugin/helper/lib/skills/risk.pm:517	_build_dirty	1	dyn =~	-	?	?	?	?	?	-	dynamic	$BUILD_DEF_RE	$BUILD_DEF_RE		push @f, $p if $p =~ $BUILD_DEF_RE;
-plugin/helper/lib/skills/risk.pm:546	start_heads	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{7,64}\z/		$h{$wt} = (defined $hd && !ref $hd && $hd =~ /\A[0-9a-f]{7,64}\z/) ? $hd : undef;
-plugin/helper/lib/skills/risk.pm:563	_start_changed	2	dyn =~ ; split	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$BUILD_DEF_RE ; -	$BUILD_DEF_RE ; /\0/		return { known => 1, files => [grep { $_ ne '' && $_ =~ $BUILD_DEF_RE } split /\0/, $r->{out}] };
-plugin/helper/lib/skills/risk.pm:595	_protected_push	1	qr	-	-	-	-	-	-	-	dynamic	$pbr	qr/$pbr/		my $pre = defined $pbr ? eval { qr/$pbr/ } : undef;
-plugin/helper/lib/skills/risk.pm:611	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A--(?:all|mirror|branches)\z/		return 1 if $t =~ /\A--(?:all|mirror|branches)\z/;
-plugin/helper/lib/skills/risk.pm:612	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if $t =~ /\A-/;
-plugin/helper/lib/skills/risk.pm:619	_protected_push	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/:/ ; /:/		my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
-plugin/helper/lib/skills/risk.pm:620	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s/\A\+//		$d =~ s/\A\+//;
-plugin/helper/lib/skills/risk.pm:621	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		$d =~ s{\Arefs/heads/}{};
-plugin/helper/lib/skills/risk.pm:622	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A:/		return 1 if $d eq '' && $rs !~ /\A:/;
-plugin/helper/lib/skills/risk.pm:623	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/tags/}		next if $d eq '' || $d =~ m{\Arefs/tags/};
-plugin/helper/lib/skills/risk.pm:633	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		push @dst, $1 if defined $u && $u =~ m{\A[^/]+/(.+)\z};
-plugin/helper/lib/skills/risk.pm:637	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]+\z/		if (defined $top && $remote =~ /\A[A-Za-z0-9._-]+\z/) {
-plugin/helper/lib/skills/risk.pm:639	_protected_push	1	subst	-	-	-	-	-	-	-	linear	\Q$remote	s{\A\Q$remote\E/}}		$def =~ s{\A\Q$remote\E/}{} if defined $def;
-plugin/helper/lib/skills/risk.pm:650	_protected_push	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre	$pre		return 1 if !defined $pre || lc($d) =~ $pre;
+plugin/helper/lib/skills/risk.pm:548	start_heads	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9a-f]{7,64}\z/		$h{$wt} = (defined $hd && !ref $hd && $hd =~ /\A[0-9a-f]{7,64}\z/) ? $hd : undef;
+plugin/helper/lib/skills/risk.pm:565	_start_changed	2	dyn =~ ; split	- ; -	? ; -	? ; -	? ; -	? ; -	? ; -	- ; -	dynamic ; linear	$BUILD_DEF_RE ; -	$BUILD_DEF_RE ; /\0/		return { known => 1, files => [grep { $_ ne '' && $_ =~ $BUILD_DEF_RE } split /\0/, $r->{out}] };
+plugin/helper/lib/skills/risk.pm:597	_protected_push	1	qr	-	-	-	-	-	-	-	dynamic	$pbr	qr/$pbr/		my $pre = defined $pbr ? eval { qr/$pbr/ } : undef;
+plugin/helper/lib/skills/risk.pm:613	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A--(?:all|mirror|branches)\z/		return 1 if $t =~ /\A--(?:all|mirror|branches)\z/;
+plugin/helper/lib/skills/risk.pm:614	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A-/		next if $t =~ /\A-/;
+plugin/helper/lib/skills/risk.pm:621	_protected_push	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/:/ ; /:/		my $d = $rs =~ /:/ ? (split /:/, $rs, 2)[1] : $rs;
+plugin/helper/lib/skills/risk.pm:622	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s/\A\+//		$d =~ s/\A\+//;
+plugin/helper/lib/skills/risk.pm:623	_protected_push	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		$d =~ s{\Arefs/heads/}{};
+plugin/helper/lib/skills/risk.pm:624	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A:/		return 1 if $d eq '' && $rs !~ /\A:/;
+plugin/helper/lib/skills/risk.pm:625	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\Arefs/tags/}		next if $d eq '' || $d =~ m{\Arefs/tags/};
+plugin/helper/lib/skills/risk.pm:635	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	m{\A[^/]+/(.+)\z}		push @dst, $1 if defined $u && $u =~ m{\A[^/]+/(.+)\z};
+plugin/helper/lib/skills/risk.pm:639	_protected_push	1	match	-	-	-	-	-	-	-	linear	-	/\A[A-Za-z0-9._-]+\z/		if (defined $top && $remote =~ /\A[A-Za-z0-9._-]+\z/) {
+plugin/helper/lib/skills/risk.pm:641	_protected_push	1	subst	-	-	-	-	-	-	-	linear	\Q$remote	s{\A\Q$remote\E/}}		$def =~ s{\A\Q$remote\E/}{} if defined $def;
+plugin/helper/lib/skills/risk.pm:652	_protected_push	1	dyn =~	-	?	?	?	?	?	-	dynamic	$pre	$pre		return 1 if !defined $pre || lc($d) =~ $pre;
 plugin/helper/lib/skills/session_cmds.pm:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\Alane:[A-Za-z0-9._\/-]+\z/		my $ADOPT_RE = qr/\Alane:[A-Za-z0-9._\/-]+\z/;
 plugin/helper/lib/skills/session_cmds.pm:16	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/(?:lane|auto):[A-Za-z0-9._\/-]+/		my $LANE_RE  = qr/(?:lane|auto):[A-Za-z0-9._\/-]+/;
 plugin/helper/lib/skills/session_cmds.pm:33	lane	1	dyn =~	-	?	?	?	?	?	-	dynamic	$ADOPT_RE	$ADOPT_RE		die skills::cli::refuse('lane-id (only lane: ids are adopted)') unless $o->{lane} =~ $ADOPT_RE;

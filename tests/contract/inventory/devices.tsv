@@ -39,7 +39,7 @@ plugin/helper/lib/skills/prune.pm:398	_fold_os	code	$^O	platform branch		sub _fo
 plugin/helper/lib/skills/prune.pm:423	_forms_of	code	$^O	platform branch		return ($p) unless $^O eq 'darwin';
 plugin/helper/lib/skills/prune.pm:434	_id	code	$^O	platform branch		return undef if $^O eq 'MSWin32';
 plugin/helper/lib/skills/prune.pm:765	_not_on_windows	code	$^O	platform branch		return unless grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os();
-plugin/helper/lib/skills/risk.pm:660	_on_windows	code	$^O	platform branch		sub _on_windows { return scalar grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os() }
+plugin/helper/lib/skills/risk.pm:662	_on_windows	code	$^O	platform branch		sub _on_windows { return scalar grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os() }
 plugin/helper/lib/skills/util.pm:616	rand_hex	string	/dev/urandom	W-FS-7		if (open(my $fh, '<:raw', '/dev/urandom')) {
 plugin/helper/lib/statusline.pm:212	snippet	string	=$(	W-FS-7		my @script = ('#!/bin/sh', 'in=$(head -c 1048576)', q{printf '%s' "$in" | <your current command>},
 plugin/helper/lib/statusline.pm:213	snippet	string	/dev/null	W-FS-7		't=' . cachestate::_sh_word(cachestate::shim_path() // '') . q{; [ -x "$t" ] && printf '%s' "$in" | "$t" cache --stdin --bar --note-usage 2>/dev/null}, 'exit 0');

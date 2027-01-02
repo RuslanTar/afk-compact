@@ -2,7 +2,7 @@
  "id": "HT-SR-12 (risk: on Windows nothing is harmless unasked)",
  "layer": "H",
  "owner": "skills",
- "note": "Perl only (STORE_HELPER), whose risk every Windows call gets: under Git Bash its path checks read C:/Users/me/notes.txt as a name below the work tree, found nothing there and called `cat` of it read-only. Until they read Windows paths, risk answers `none` to no command there, whatever its source: `ask (opaque)` with one line that says why, and the row says the same. STORE_TEST_OS stands in for Git Bash's Perl; without it the answers are as ever",
+ "note": "Perl only (STORE_HELPER), whose risk every Windows call gets: under Git Bash its path checks read C:/Users/me/notes.txt as a name below the work tree, found nothing there and called `cat` of it read-only. Until they read Windows paths, risk answers `none` to no command there, whatever its source: `ask (opaque)` with one line that says why, and the row says the same. STORE_TEST_OS stands in for Git Bash's Perl; without it the answers are as ever. The native helper writes a session's work tree as `C:/...`: read as it stands it named no work tree of git's, so the HEAD the session started on was never known there",
  "env": {
   "STORE_HELPER": "perl",
   "STORE_TEST_CLAUDE_PID": "1:$LSTART1"
@@ -50,6 +50,44 @@
     {
      "write": "$TMP/c/list.txt",
      "content": "ls src; git log -3"
+    },
+    {
+     "repo": {
+      "commits": [
+       {
+        "files": {
+         "Makefile": "test:\n\t./run-tests\n"
+        },
+        "msg": "seed"
+       }
+      ]
+     },
+     "at": "$TMP/cyg/c/w/repo"
+    },
+    {
+     "git": [
+      "rev-parse",
+      "HEAD"
+     ],
+     "cwd": "$TMP/cyg/c/w/repo",
+     "var": "STARTW"
+    },
+    {
+     "write": "$ROOT/.sessions/by-pid/1-1792580001.live-11111111.json",
+     "json": {
+      "pid": 1,
+      "pid_lstart": "$LSTART1",
+      "session_id": "$SID",
+      "cwd": "C:/w/repo",
+      "worktree": "C:/w/repo",
+      "head": "$STARTW",
+      "source": "startup",
+      "ts": "2026-11-08T11:51:00+03:00"
+     }
+    },
+    {
+     "write": "$TMP/c/maketest.txt",
+     "content": "make test"
     }
    ]
   },
@@ -321,6 +359,43 @@
     "stdout_lacks": [
      "opaque",
      "on Windows"
+    ]
+   }
+  },
+  {
+   "name": "msys: a native helper's record of a C:/ work tree is this one's",
+   "argv": [
+    "risk",
+    "--cmd-file",
+    "$TMP/c/maketest.txt",
+    "--cwd",
+    "$TMP/cyg/c/w/repo"
+   ],
+   "env": {
+    "STORE_TEST_OS": "msys",
+    "STORE_TEST_CYGDRIVE": "$TMP/cyg"
+   },
+   "expect": {
+    "exit": 0,
+    "stdout_has": [
+     "\\Arisk: ask \\(opaque\\)\\nnote: on Windows this check cannot read every path yet, so a command that looks harmless asks too\\n\\z"
+    ],
+    "stdout_lacks": [
+     "^risk: none",
+     "the HEAD this session started on"
+    ],
+    "rows": [
+     {
+      "file": "$WATCH/$SID.classic.jsonl",
+      "ev": "risk",
+      "fields": {
+       "source": "foreign",
+       "result": "ask",
+       "classes": [
+        "opaque"
+       ]
+      }
+     }
     ]
    }
   }

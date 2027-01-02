@@ -564,9 +564,9 @@ plugin/helper/lib/skills/risk.pm:454	S1	_defined_target	code	-f	yes	expr	-		retu
 plugin/helper/lib/skills/risk.pm:464	S1	_defined_target	code	-f	yes	expr	-		next unless -f "$b/$mf";
 plugin/helper/lib/skills/risk.pm:473	S1	_defined_target	code	-f	yes	expr	-		next unless -f "$b/$rf";
 plugin/helper/lib/skills/risk.pm:480	S1	_defined_target	code	-f	yes	expr	-		my @g = grep { -f "$b/$_" } qw(build.gradle build.gradle.kts settings.gradle settings.gradle.kts);
-plugin/helper/lib/skills/risk.pm:543	S1	start_heads	code	abs_path	resolves	-	W-FS-4		my $wt = skills::util::abs_path($x->{data}{worktree}) // $x->{data}{worktree};
-plugin/helper/lib/skills/risk.pm:571	S1	_recorded_commands	code	-d	yes	expr	-		return \%c unless defined $watch && -d skills::util::bytes($watch);
-plugin/helper/lib/skills/risk.pm:575	S1	_recorded_commands	code	-f	yes	expr	-		next unless -f skills::util::bytes($f);
+plugin/helper/lib/skills/risk.pm:545	S1	start_heads	code	abs_path	resolves	-	W-FS-4		$wt = skills::util::abs_path($wt) // $wt;
+plugin/helper/lib/skills/risk.pm:573	S1	_recorded_commands	code	-d	yes	expr	-		return \%c unless defined $watch && -d skills::util::bytes($watch);
+plugin/helper/lib/skills/risk.pm:577	S1	_recorded_commands	code	-f	yes	expr	-		next unless -f skills::util::bytes($f);
 plugin/helper/lib/skills/session_cmds.pm:34	S1	lane	code	-f,-x	yes,yes	expr,_ (from -f)	-		die skills::cli::refuse('queue degraded (not-executable)') unless -f skills::util::bytes($cmd) && -x _;
 plugin/helper/lib/skills/session_cmds.pm:79	S1	pin	code	abs_path	resolves	-	W-FS-4		my $p = skills::util::abs_path($o->{'resumed-from'});
 plugin/helper/lib/skills/session_cmds.pm:80	S1	pin	code	-f	yes	expr	-		die skills::cli::refuse('not-found') unless defined $p && -f $p;

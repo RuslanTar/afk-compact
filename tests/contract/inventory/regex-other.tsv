@@ -364,8 +364,8 @@ plugin/helper/lib/skills/publish.pm:490	S1	_draft_lines	1	split	-	-	-	-	-	-	-	li
 plugin/helper/lib/skills/risk.pm:331	S1	_forms	1	split	-	-	-	-	-	-	-	linear	-	/(\|\||&&|[|;&\n])/		my @p = split /(\|\||&&|[|;&\n])/, $dq;
 plugin/helper/lib/skills/risk.pm:398	S1	_steps_out	1	split	-	-	-	-	-	-	-	linear	-	m{/}		for my $x (split m{/}, $p) {
 plugin/helper/lib/skills/risk.pm:512	S1	_build_dirty	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $r->{out}) {
-plugin/helper/lib/skills/risk.pm:578	S1	_recorded_commands	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $t) {
-plugin/helper/lib/skills/risk.pm:660	S1	_on_windows	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:msys|cygwin|MSWin32)\z/		sub _on_windows { return scalar grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os() }
+plugin/helper/lib/skills/risk.pm:580	S1	_recorded_commands	1	split	-	-	-	-	-	-	-	linear	-	/\n/		for my $l (split /\n/, $t) {
+plugin/helper/lib/skills/risk.pm:662	S1	_on_windows	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:msys|cygwin|MSWin32)\z/		sub _on_windows { return scalar grep { /\A(?:msys|cygwin|MSWin32)\z/ } $^O, util::os() }
 plugin/helper/lib/skills/session_cmds.pm:41	S1	lane	2	match ; split	- ; -	- ; -	\S ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\S/ ; /\n/		my ($first) = grep { /\S/ } split /\n/, ($r->{out} // '');
 plugin/helper/lib/skills/session_cmds.pm:257	S1	receipt	1	split	-	-	-	-	-	-	-	linear	-	/,/		for my $kv (split /,/, $o->{approvals}) {
 plugin/helper/lib/skills/session_cmds.pm:268	S1	receipt	1	split	-	-	-	-	-	-	-	linear	-	/,/		for my $kv (split /,/, ($o->{bg} // '')) {

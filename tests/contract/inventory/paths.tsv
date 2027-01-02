@@ -695,8 +695,8 @@ plugin/helper/lib/skills/risk.pm:460	_defined_target	string	interp	-		my $read =
 plugin/helper/lib/skills/risk.pm:464	_defined_target	string	interp	-		next unless -f "$b/$mf";
 plugin/helper/lib/skills/risk.pm:473	_defined_target	string	interp	-		next unless -f "$b/$rf";
 plugin/helper/lib/skills/risk.pm:480	_defined_target	string	interp	-		my @g = grep { -f "$b/$_" } qw(build.gradle build.gradle.kts settings.gradle settings.gradle.kts);
-plugin/helper/lib/skills/risk.pm:574	_recorded_commands	string	interp	-		my $f = "$watch/$d/jobs.jsonl";
-plugin/helper/lib/skills/risk.pm:638	_protected_push	string	interp	-		$def = skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$remote/HEAD"));
+plugin/helper/lib/skills/risk.pm:576	_recorded_commands	string	interp	-		my $f = "$watch/$d/jobs.jsonl";
+plugin/helper/lib/skills/risk.pm:640	_protected_push	string	interp	-		$def = skills::gitfacts::line(skills::gitfacts::git($cwd, 'symbolic-ref', '--short', '-q', "refs/remotes/$remote/HEAD"));
 plugin/helper/lib/skills/session_cmds.pm:84	pin	string	interp	-		my ($from) = grep { index($p, "$_/") == 0 } map { skills::util::abs_path($_) // $_ } skills::ctx::read_roots($ctx);
 plugin/helper/lib/skills/session_cmds.pm:93	pin	string	interp	$bucket		$bucket = "$root/$rel" if $from ne $root;
 plugin/helper/lib/skills/session_cmds.pm:201	link_resume	string	interp	-		my $w = eval { skills::util::write_excl("$ctx->{root}/.sessions/$sid.lineage.json", $lin, 0600) };

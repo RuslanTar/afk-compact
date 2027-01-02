@@ -540,7 +540,9 @@ sub start_heads {
     }
     @r = sort { (skills::util::iso_to_epoch($a->{data}{ts}) // 0) <=> (skills::util::iso_to_epoch($b->{data}{ts}) // 0) } @r;
     for my $x (@r) {
-        my $wt = skills::util::abs_path($x->{data}{worktree}) // $x->{data}{worktree};
+        # a native helper on Windows records it as C:/x, read as where() reads git's own toplevel
+        my $wt = util::posix_form($x->{data}{worktree});
+        $wt = skills::util::abs_path($wt) // $wt;
         next if exists $h{$wt};
         my $hd = $x->{data}{head};
         $h{$wt} = (defined $hd && !ref $hd && $hd =~ /\A[0-9a-f]{7,64}\z/) ? $hd : undef;
