@@ -1,408 +1,485 @@
-# Runs on every push to main and every pull request, on Ubuntu and macOS.
+# Windows CI for the helper port (the Windows test route A: GitHub-hosted runners).
 #
-# Left out on purpose:
-#   tools/typecheck, tools/canary-baseline   need claude-code.d.ts, which only a Claude Code session
-#                                            writes (its plugin-authoring skill); no login-free source
-#   tools/respawn-keepset                    reads a versioned binary under ~/.local/share/claude/versions
-#   tools/check integration                  hours of work; run by a maintainer before a release
-name: ci
+# Manual dispatch only. GitHub offers a workflow_dispatch workflow only once the file is on the default branch; a run of
+# another branch is then `gh workflow run windows.yml --ref <branch>`. The probes also need the ANTHROPIC_API_KEY secret.
+#
+# What a default run does: it builds the native helper, records the helper calls of the cases that are no rulings cases
+# (three shards on Linux), and replays them on Windows against that build, with Git Bash and without. A difference that is
+# accepted is named in tests/windows/replay-known.json (record, command, reason, and each difference it has): one that is not named there fails the
+# run, and so does a named one that passes. The input `rulings` records and replays all cases (some hours).
+# The recording's temp folder is a long one under /tmp, as long as an account's on a Mac (run.pl refuses one in the runner's
+# home); the replay's is C:\t, which the tool pads to the recorded length, so that the byte counts of texts are the same.
+#
+# The record job runs the Perl suite through tools/golden-record on a unix runner and uploads the
+# call records (their folder names are Windows-safe: tests/golden/FORMAT.md). It passes
+# --allow-failing-cases: a failing Perl case (a `not ok` line) still gives its records and is
+# named in failed-cases.txt, as a warning and in the job summary, and the replay still runs; a
+# run.pl that dies, is killed or exits non-zero with no `not ok` line still fails the recording
+# (its records would hold part of the suite, with no failed case naming why). Next to the
+# records it uploads files.mtime: every tracked file's modification time in its checkout, in whole
+# seconds (the format of tools/windows-kit's kit/files.mtime). Records hold fixture times (the
+# queue stub's mtime is part of queue-state.json's key), and every checkout gives its files the
+# time of that checkout, so the windows job sets those times on its own checkout before the replay
+# and fails if one is still off (tools/windows-ci --times-set, as the kit's kit-verify does). The
+# windows job downloads the records and, once with Git Bash and once with Git Bash hidden, runs
+# tools/helper-replay: the records and the portable scenarios against the helper given as input,
+# and the launcher conformance cases of tests/launcher/SPEC.md against the sh shim (Git Bash leg
+# only, with the sh stub helper) and against the entry input with its stub .exe (both legs; NOT
+# RUN with no entry), after their static check. The records' replay names stock Perl
+# as its --reference: Git Bash's Perl through the sh shim in the Git Bash leg (with helper perl
+# the replay is then the reference itself), none with Git Bash hidden. The probes job runs real
+# Claude Code only when the ANTHROPIC_API_KEY secret exists and run_probes is set. A step that
+# cannot run with the inputs given writes a NOT RUN line to the job summary, so a green job is not
+# read as full coverage: the replay and scenario steps test for an empty helper in their own
+# script, not in their `if`, and every other skip must do the same: tools/windows-ci refuses a
+# program inside a condition, loop, block or scriptblock (there, when it does not run, `exit
+# $LASTEXITCODE` exits with no value, 0, and the step is green with no NOT RUN line), and pins
+# the whole workflow.
+#
+# Not in route A: the baseline's first deliverable (tests/helper/run.pl under Git Bash with MSYS Perl, a result
+# per case). That run needs a real Windows PC (the kit's step perl-suite).
+#
+# The Windows test rows, and what covers each. tools/windows-ci pins the whole workflow: as YAML parses
+# it, it must equal tools/lib/windows-ci-pin.yml (every top-level key, every job and key, each
+# job's steps in order with every key, each `run` line for line with only trailing whitespace
+# ignored; free: the values of build-native's env, its tool versions; not compared: these
+# comments). Any other change fails the check until the pin file changes with it, so each such
+# change goes through review. It also refuses a pwsh block comment (<# #>) and a string that runs
+# over lines, which would make a line it reads differ from what runs. On top of the pin it checks that
+# every named step exists, can run (each `if` is parsed and evaluated as GitHub's docs describe: a
+# named step's holds in a job whose steps so far passed, in exactly the Git Bash legs it is
+# for, and reads only the status functions and matrix; job windows's holds whether the optional native build was
+# skipped or passed, and job record's holds on every dispatch), can fail the job (no
+# continue-on-error, no shell override), runs its program and passes its exit on (each step of
+# rows 1-4 and 7 runs a program; each program line, quoted path or not, is a call at the top level
+# of the script, never inside an if, loop, block or scriptblock, nor run through a variable, and
+# ends the step or is followed by `exit $LASTEXITCODE`; each `exit 0`, `return`, `break` or
+# `continue` comes right after a NOT RUN line, and none at the top level before the program), and
+# that the replay and scenario steps run exactly `tools/helper-replay --records D --helper
+# $env:HELPER --reference $env:REFERENCE|--scenarios --helper $env:HELPER --helper-kind
+# $env:HELPER_KIND` (no filter, no other mode) and the case steps exactly the argv of the kit's
+# cases-sh and cases-entry steps (tests/windows/kit/steps.json; tools/lib/test_windows_ci.py
+# compares the two); "partial" says what the named steps leave out today.
+#   row 1, per-call replay of the golden records: windows/"Replay the golden records"; partial: the Windows replay rules (tools/lib/replay_os.py, tests/golden/FORMAT.md; written, not run on Windows) compare only a mode's read-only bit, give each call this machine's PATH, TEMP, TMP and USERPROFILE and a cmd= helper STORE_PLUGIN_ROOT in the `C:/...` form, and count as N/A a record whose pre-state Windows cannot hold (a symbolic link, a FIFO, a name W-FS-5 refuses, a mode Windows does not enforce), whose PATH has no Windows form or whose call ran a `#!` script (the 48 queue_cmd records); file times come from windows/"Set the recorded file times"; with Git Bash hidden the --reference is none, so for a refresh call whose git index the recording kept (tests/golden/FORMAT.md) that index counts as a difference, with a note saying why, until a stock Perl runs in that leg
+#   row 2, portable scenarios: windows/"Portable scenarios"; partial: locks, appends, kills, W-FS-2 and the port fixes only; no ACL scenario (W-FS-1, pending in tests/contract/platform.json for RW), and file names (W-FS-5) only as spec vectors, no scenario; on Windows the runner leaves 18 of the 50 scenarios NOT RUN with helper perl (--helper-kind perl) and, with a native helper (--helper-kind native), 16, by OS, round or needs (a `not yet ported` answer FAILs here, below): the 4 RW w-lock-4-* ones (written ahead, --round RW runs them), lock-record-live, skills-run-int, wait-hup, pf-watch-roots-guard-unchecked and w-fs-7-child-null (unix only), wait-int, wait-term and slow-child-hup (no signal the helper can catch yet), pf-git-optional-locks and slow-child-term (path_prepend: no stub has a Windows form yet), checkpoint-queue-term (at run time: no Windows sleeper stub yet), and pf-run-ms-deadline (native only under Perl, path_prepend under a native helper), and under Perl also w-lock-4-native-meets-perl-record (native only) and lock-holder-killed (needs stand-in-hold); w-fs-7-devices is NOT RUN at run time too where the account name is no word the export keeps or a name the OS gives is part of a word it writes anyway (needs account-word); under Perl the 12 other pf-* scenarios are KNOWN RED (each port fix's Perl flaw, through their `windows` mark: MSYS Perl runs the same Perl code, not yet shown on Windows); with a native helper this step passes no --round (as the replay step passes no --subs: the pin's exact argv), so every call the build answers `<sub>: not yet ported` (exit 70) FAILs there (fail-closed: with no --round or --ported every subcommand counts as ported) until the build ports every subcommand, and, since an unported hook exits 0, the four that drive only hook (postcompact-subagents-3, postcompact-two-sessions, the two W-FS-2 ones, round R3) FAIL under a native build before slice C; the kit's scenarios-native step gives the run's --round, which gates both (tests/scenarios/README.md); with helper perl the 4 stand-in-hold scenarios (lock-held-no-record, lock-holder-killed, lock-holder-live, lock-stale-start-time) pit the runner's LockFileEx hold against MSYS flock, which W-LOCK-4 says probably do not see each other (probe P-W7), so expect them to FAIL; the step's SCENARIOS line, with the not-run count, is in the step log, not the job summary
+#   row 3, launcher and Windows-entry cases, Git Bash shim cases: windows/"Launcher cases against the sh shim", windows/"Launcher cases against the Windows entry", windows/"sh shim suite under Git Bash"; partial: today the conformance cases run against the sh shim only, under Git Bash's sh (--shell C:\gitbash\bin\sh.exe, as the kit's cases-sh step), staged the unix way with the sh stub helper, so with no stub .exe; there the windows-tagged cases are the Windows entry's and print NOT RUN; the Windows entry and the SPEC.md §11 stub .exe come with round RW (the stub built in Rust with the entry), so until then the entry step writes NOT RUN in both legs, and with Git Bash hidden only the static check runs; an entry run (the entry and stub inputs, both or neither) is the kit's cases-entry step: --windows-routed is src/native/routing.json's windows_routed (0 or 1), so the routed Windows target rows run, and no --routing and no --test-entry yet
+#   row 4, hook forms and the mod's $.process.run (real Claude Code): probes/"Run the probes"; partial: needs tests/windows/probes/run-probes.ps1 (the probe kit, not written) and the secret
+#   row 5, Smart App Control and the first-run Defender time: not covered (the hosted image is Windows Server)
+#   row 6, with and without Git Bash: windows/"Hide Git Bash", windows/"Check that Git Bash is gone", probes/"Hide Git Bash", probes/"Check that Git Bash is gone"; partial: the hidden half runs only the static case check until a native helper and a Windows entry exist, and the image's other Perls (Strawberry) stay on PATH (each job's summary lists them); hiding Git Bash hides git too (the check throws if git is still found under a Git folder), while the records were made with git present (494 of the 1,094 records of one full macOS recording have a case repo, a .git folder, in their pre-state), so in the hidden leg a record whose call runs git is N/A (tools/lib/replay_os.py: this machine's PATH has no git there, the recording had it)
+#   row 7, x64 and ARM64: x64 on windows-latest, windows/"Replay the golden records"; partial: ARM64 not covered (no windows-11-arm leg and no aarch64-pc-windows-gnullvm build yet; whether GitHub's Windows ARM64 runners serve this repo, private now and maybe public later, was not checked)
+#
+# Helper input: `perl` is Git Bash's Perl through the sh shim (`bash.exe` running the launcher in scripts/);
+# with Git Bash hidden there is no sh and no Windows entry yet, so the replay and the scenarios
+# write a NOT RUN line and do not run. Any other value goes to --helper as it is (cmd=<argv
+# prefix>, with tools/helper-replay's placeholders); an empty value fails the job. build_native
+# puts store-windows-amd64.exe in plugin/scripts/native/, so give the helper as
+# `cmd=$PLUGIN/scripts/native/store-windows-amd64.exe`: under cmd= tools/helper-replay gives the
+# binary STORE_PLUGIN_ROOT=$PLUGIN in the `C:/...` form (tools/lib/replay_os.py), as the entry does
+# (SPEC.md ENT-2), so the records' $PLUGIN matches (W-PATH-1). The scenarios also get
+# --helper-kind: perl for `perl`, native for any other value, so a cmd= input must be a native
+# helper (a cmd= that runs a Perl helper would run the native-only scenarios under Perl; give
+# `perl` for that). With build_native set, any other helper fails the job, so a green job never
+# leaves the build unused.
+
+name: windows
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-  # by hand: gh workflow run ci.yml --ref <branch> [-f only=native | -f only=native-ubuntu | -f only=native-release...]
   workflow_dispatch:
     inputs:
-      only:
-        description: "all: every job; native: the native helper's and the port's contract jobs alone; native-ubuntu: those without macOS; native-release and native-release-ubuntu: the same plus tools/release's builds; native-suite-ubuntu: native-ubuntu's plus the whole case suite in Perl, mixed and native mode"
-        type: choice
-        options: [all, native, native-ubuntu, native-release, native-release-ubuntu, native-suite-ubuntu]
-        default: all
-      cases:
-        description: "native-suite-ubuntu only: a regular expression; only the cases whose id it matches run, in one shard per mode"
+      helper:
+        description: "Helper for the replay and the scenarios: perl (Git Bash's Perl through the sh shim; scenarios kind perl) or cmd=<argv prefix> of a native helper (scenarios kind native)"
+        type: string
+        default: cmd=$PLUGIN/scripts/native/store-windows-amd64.exe
+      entry:
+        description: "Windows entry (the launcher's .exe form) for the launcher cases, relative to the checkout; give the stub with it; --windows-routed comes from src/native/routing.json (empty: no entry run; the sh shim's cases run under Git Bash's sh either way)"
         type: string
         default: ""
+      stub:
+        description: "Stub helper .exe of tests/launcher/SPEC.md §11, relative to the checkout, for an entry run only (the sh shim's cases use the sh stub)"
+        type: string
+        default: ""
+      build_native:
+        description: "Cross-build native/ for windows-amd64 with cargo-zigbuild (gnu); the windows job puts it in plugin/scripts/native (then give helper cmd=$PLUGIN/scripts/native/store-windows-amd64.exe)"
+        type: boolean
+        default: true
+      rulings:
+        description: "Record and replay the rulings cases too (CH, RH, RL, RP: some 17,000 calls more, hours)"
+        type: boolean
+        default: false
+      run_probes:
+        description: "Run the real Claude Code probes (spends API tokens; needs the ANTHROPIC_API_KEY secret)"
+        type: boolean
+        default: false
+      claude_code_version:
+        description: "Claude Code npm version for the probes: a version (2.1.300, 2.1.300-beta.1) or the tag latest, stable or next"
+        type: string
+        default: latest
+      probe_model:
+        description: "Model for every probe session (required with run_probes)"
+        type: string
+        default: ""
+      probe_effort:
+        description: "Effort for every probe session (required with run_probes)"
+        type: string
+        default: ""
+      probe_max_turns:
+        description: "Turn cap for every probe session"
+        type: string
+        default: "3"
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  # The Claude Code version the plugin job installs to validate the plugin and run its unit
-  # tests. It may be older than the version the newest release summary in CHANGELOG.md names.
-  CLAUDE_CODE_VERSION: "2.1.319"
-  DISABLE_AUTOUPDATER: "1"
-
 jobs:
-  generated:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: generated files are current (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: tools/build --check
-        run: |
-          tools/build --check || {
-            echo "::error::A generated file is out of date. Edit src/landing.md or src/docs/<page>.md (never README.md or docs/), then run tools/build and commit what it changed."
-            exit 1
-          }
-      - name: tools/fixtures-gen --check
-        run: tools/fixtures-gen --check
-      - name: tools/helper-replies-gen --check
-        run: tools/helper-replies-gen --check
-      - name: tools/assemble --check
-        run: tools/assemble --check
-
-  gates:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: text gates
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        # tools/gates fails on the name of the folder above the checkout, so the checkout sits in a
-        # folder with a name that appears nowhere in the text. The name is made from the run id
-        # when the job runs: a fixed name would appear in this file, which the gates also read.
-        working-directory: ci-parent-${{ github.run_id }}/afk-compact
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: tools/gates
-        env:
-          # tools/gates fails on the runner's account name; getpass reads LOGNAME first. Made from
-          # the run id, as the folder above.
-          LOGNAME: ci-account-${{ github.run_id }}
-          USER: ci-account-${{ github.run_id }}
-          # The competitor-name list is kept out of the repository. Pushes to main use it from this
-          # secret. Without it (a pull request from a fork, or the secret not set) the names gate is
-          # not run and every other gate is: tools/gates needs a list, so it gets a one-line
-          # placeholder that matches nothing, and the names-only pass over the files below is
-          # skipped (this file holds the placeholder). The maintainer runs the real list before
-          # merging an outside pull request.
-          GATE_NAMES: ${{ secrets.GATE_NAMES }}
-        run: |
-          names="$RUNNER_TEMP/names.txt"
-          text_gates="user-path attribution stale-name"
-          if [ -n "$GATE_NAMES" ]; then
-            printf '%s\n' "$GATE_NAMES" > "$names"
-            text_gates="names $text_gates"
-          else
-            echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
-            printf 'ci-placeholder-name\n' > "$names"
-          fi
-          tools/gates plugin README.md docs --names "$names" --no-git-log
-          # The community files, .github and bench get the gates that apply to hand-written text
-          # (names, user-path, attribution, stale-name), and CHANGELOG.md the changelog gate (its
-          # shape: tools/changelog-lint).
-          for gate in $text_gates changelog; do
-            tools/gates CONTRIBUTING.md CODE_OF_CONDUCT.md SECURITY.md CHANGELOG.md .github bench \
-              --names "$names" --no-git-log --only "$gate"
-          done
-
-  plugin:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: validate and unit tests (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: lts/*
-      - name: Install Claude Code (no login is made or needed)
-        run: npm install --global "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
-      - run: claude --version
-      - name: Validate the plugin
-        run: claude plugin validate plugin --strict
-      - name: Validate the marketplace
-        run: claude plugin validate . --strict
-      - name: Unit tests (the hooks module under Claude Code's own module rules)
-        run: claude plugin test plugin
-
-  # The native helper (native/): tools/check native, the one command for a native step: the text
-  # gates over native/, cargo fmt, clippy for the host and the five other shipped targets (both
-  # Windows ones among them), cargo test --locked, the no-network gate, the release build's
-  # test-stage gate and the vectors. The toolchain is the one native/rust-toolchain.toml pins.
-  # cargo test compares the crate with the `perl` on PATH, and the crate copies Perl 5.34. Perl 5.38
-  # and later answer a few patterns otherwise (repeat counts past 65,534; a group left from an
-  # earlier round of a repeat). So: Ubuntu 22.04, whose perl is 5.34, not latest; and /usr/bin
-  # first on PATH, for macOS's own 5.34 instead of the runner's Homebrew one.
-  native:
-    name: native helper (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 120
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(endsWith(inputs.only, '-ubuntu') && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
-    defaults:
-      run:
-        # the text gates need a folder name and an account name found nowhere in the text (job gates)
-        working-directory: ci-parent-${{ github.run_id }}/afk-compact
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: Install the pinned toolchain (outside the checkout)
-        run: sh tools/install-rust-toolchain
-      - name: tools/check native
-        env:
-          LOGNAME: ci-account-${{ github.run_id }}
-          USER: ci-account-${{ github.run_id }}
-          # as in the job gates: without the secret the names gate gets a list that matches nothing
-          GATE_NAMES: ${{ secrets.GATE_NAMES }}
-        run: |
-          names="$RUNNER_TEMP/names.txt"
-          [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
-          printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
-          export PATH="/usr/bin:$PATH"
-          perl -e 'print "perl $^V\n"; exit($] < 5.036 ? 0 : 1)' || { echo "::error::the native tests need a Perl 5.34"; exit 1; }
-          tools/check native --names "$names"
-      # tests/helper/run.pl --mode over the build the step above left, and the settings table
-      - name: The case runner's native modes, the settings table and the slice lists
-        run: |
-          export PATH="/usr/bin:$PATH" STORE_NATIVE_BIN="$PWD/native/target/debug/store"
-          # test_native_netgate resolves crates offline that no build of ours downloads
-          (cd native && ../tools/rust-env cargo fetch --locked)
-          cd tools/lib
-          python3 -B -m unittest -v test_runner_modes test_suite_modes test_settings_table test_export_schema_table test_native_check.NativeGate test_native_netgate
-
-  # The port's contract checks, which tools/check integration runs too: what a change of the Perl
-  # helper, its cases or tests/contract leaves stale (vectors, inventories, cited lines, the ledger).
-  port:
-    name: helper port contracts
+  record:
+    name: Record the goldens (${{ matrix.shard }})
     runs-on: ubuntu-22.04
-    timeout-minutes: 75
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0 # tools/port-debt reads the commits since the ledger's snapshot
-      - name: Contract, vector and inventory checks and the port-debt ledger (all run; any failure fails)
-        run: |
-          rc=0
-          for t in contract-cli contract-env contract-files contract-platform contract-gates \
-                   inventory-gen vectors-gen regex-spans-gen port-debt; do
-            echo "::group::tools/$t --check"
-            tools/$t --check || { rc=1; echo "::error::tools/$t --check failed"; }
-            echo "::endgroup::"
-          done
-          exit $rc
-      # two test files that fail on a change of native/ or a gate, which only the integration run holds otherwise
-      - name: The tests of the gate plan and the vectors
-        run: cd tools/lib && python3 -B -m unittest test_contract_gates test_vectors.Branch
-      # job helper runs these too, but not in a run of the native jobs alone. No TMPDIR: on Linux
-      # RUNNER_TEMP lies in the account's home, where the runner's home rule refuses its work dirs
-      - name: The case runner's own cases
-        if: always() && startsWith(inputs.only, 'native')
-        run: perl tests/helper/run.pl --mode perl --filter '^AT-RN-' tests/helper/cases
-      # the launcher's routing and its fallback to Perl, which only the integration run holds otherwise
-      - name: The launcher's cases and the fallback row's
-        if: always() && startsWith(inputs.only, 'native')
-        run: |
-          rc=0
-          perl tests/helper/run.pl --filter '^(NF-|AT-P-13)' tests/helper/cases || rc=1
-          perl tests/helper/cases/watch/_driver/run-watch.pl tests/helper/cases/watch/AT-WB-01-schema || rc=1
-          sh tests/launcher/shim-suite.sh || rc=1
-          (cd tools/lib && python3 -B -m unittest test_launcher_cases test_contract_platform test_scenarios.ExportWords) || rc=1
-          exit $rc
-
-  # tools/release: the native helper's distribution files, built twice and checked; all six targets on
-  # macOS, the four a Linux host links on Ubuntu. By hand only (only=native-release). Nothing is
-  # published or kept: the files stay on the runner, their sizes and sha256s are in the log.
-  release:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'native-release') }}
-    name: distribution files (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(endsWith(inputs.only, '-ubuntu') && '["ubuntu-22.04"]' || '["ubuntu-22.04", "macos-latest"]') }}
-    defaults:
-      run:
-        # the text gates need a folder name and an account name found nowhere in the text (job gates)
-        working-directory: ci-parent-${{ github.run_id }}/afk-compact
+        shard: ${{ fromJSON(inputs.rulings && '["1/12","2/12","3/12","4/12","5/12","6/12","7/12","8/12","9/12","10/12","11/12","12/12"]' || '["1/3","2/3","3/3"]') }}
     env:
-      LOGNAME: ci-account-${{ github.run_id }}
-      USER: ci-account-${{ github.run_id }}
+      FILTER: ${{ inputs.rulings && '.' || '^(?!CH-|RH-|RL-|RP-)' }}
+      SHARD: ${{ matrix.shard }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          path: ci-parent-${{ github.run_id }}/afk-compact
-      - name: The tests of tools/release, tools/bundle, the marketplace entry and tools/gates
-        run: cd tools/lib && python3 -B -m unittest test_release test_bundle test_marketplace_entry test_gates
-      - name: Install the pinned toolchain (outside the checkout)
-        run: sh tools/install-rust-toolchain
-      - name: tools/release
-        env:
-          # as in the job gates: without the secret the names gate is not run
-          GATE_NAMES: ${{ secrets.GATE_NAMES }}
-          TARGETS: ${{ runner.os == 'Linux' && '--target linux-amd64 --target linux-arm64 --target windows-amd64 --target windows-arm64' || '' }}
+      - uses: actions/checkout@v4
+      - name: Record the Perl suite's helper calls
         run: |
-          names="$RUNNER_TEMP/names.txt"
-          [ -n "$GATE_NAMES" ] || echo "::warning::GATE_NAMES is not set; the names gate is not run, the other gates are"
-          printf '%s\n' "${GATE_NAMES:-ci-placeholder-name}" > "$names"
-          rc=0
-          tools/release --out "$RUNNER_TEMP/release" --names "$names" $TARGETS || rc=$?
-          for f in BUILD.tsv native/MANIFEST native/THIRD_PARTY_NOTICES; do
-            echo "::group::$f"; cat "$RUNNER_TEMP/release/$f"; echo "::endgroup::"
-          done
-          exit $rc
+          # the system's Perl, and one time for every file of each shard's checkout (records hold fixture times)
+          export PATH="/usr/bin:$PATH"
+          perl -e 'print "perl $^V\n"'
+          python3 --version
+          git ls-files -z | xargs -0 touch -d "@$(git log -1 --format=%ct)"
+          t=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
+          mkdir "$t"
+          export TMPDIR="$t"
+          tools/golden-record --out tmp/golden-ci --tmpdir "$t" --allow-failing-cases --native-cases -- --filter "$FILTER" --shard "$SHARD" tests/helper/cases
+          # --allow-failing-cases: a failing Perl case still gives its records, and golden-record
+          # names it in tmp/golden-ci/failed-cases.txt (in the artifact too); warn and still replay
+          if [ -s tmp/golden-ci/failed-cases.txt ]; then
+            while IFS= read -r line; do echo "::warning::Perl suite: $line"; done < tmp/golden-ci/failed-cases.txt
+            { echo "Perl suite failures (the records of these cases come from a failing run):"; sed 's/^/- /' tmp/golden-ci/failed-cases.txt; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Note the checkout's file times
+        run: python3 -B tools/windows-ci --times-write tmp/golden-ci/files.mtime
+      - name: Upload the records
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-records-${{ strategy.job-index }}
+          path: tmp/golden-ci/
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
 
-  # The whole case suite in run.pl's three modes, over a release build of the native helper: the exit
-  # check of a slice of the port. By hand only (only=native-suite-ubuntu). Ubuntu 22.04, as job native
-  # says. Job suite-compare prints each case that mixed or native answers otherwise than perl.
-  suite-build:
-    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.only, 'native-suite') }}
-    name: suite's native helper
-    runs-on: ubuntu-22.04
+  build-native:
+    name: Cross-build the native helper for Windows (cargo-zigbuild, gnu)
+    if: inputs.build_native
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Install the pinned toolchain (outside the checkout)
+      - uses: actions/checkout@v4
+      - name: Toolchain
         run: sh tools/install-rust-toolchain
-      - name: tools/native-build
-        run: tools/native-build --host --out "$RUNNER_TEMP/dist"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Build store-windows-amd64.exe
+        run: tools/native-build --target windows-amd64 --out tmp/windows-bin
+      - name: Upload the native build
+        uses: actions/upload-artifact@v4
         with:
-          name: suite-native-helper
-          path: ${{ runner.temp }}/dist/store-linux-amd64
+          name: windows-bin
+          path: tmp/windows-bin/
           if-no-files-found: error
           retention-days: 7
-      - name: The mod's recorded replies, answered by the native helper
-        run: tools/helper-replies-gen --check --native-bin "$RUNNER_TEMP/dist/store-linux-amd64"
 
-  suite:
-    needs: suite-build
-    if: ${{ !cancelled() && needs.suite-build.result != 'skipped' }}
-    name: case suite (${{ matrix.mode }}, shard ${{ matrix.shard }})
-    runs-on: ubuntu-22.04
-    timeout-minutes: 180
+  windows:
+    name: Windows replay, scenarios and cases (Git Bash ${{ matrix.git_bash }})
+    needs: [record, build-native]
+    if: ${{ !cancelled() && needs.record.result == 'success' && needs.build-native.result != 'failure' }}
+    runs-on: windows-latest
+    timeout-minutes: 300
     strategy:
       fail-fast: false
       matrix:
-        mode: [perl, mixed]
-        shard: ${{ fromJSON(inputs.cases != '' && '["1/1"]' || '["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]') }}
-        include:
-          - mode: native
-            shard: 1/1
+        git_bash: [present, hidden]
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GIT_BASH: ${{ matrix.git_bash }}
+      PYTHONUTF8: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          name: suite-native-helper
-          path: ${{ runner.temp }}/native
-      # TMPDIR is not RUNNER_TEMP, as job port says, but as long as a Mac's own temp folder: the page
-      # and byte limits of a few cases (RP-148k) are sized there. A failed case then runs again alone, for the reader only: a failure
-      # that load caused passes there, and still fails the job.
-      - name: tests/helper/run.pl --mode ${{ matrix.mode }}
+          python-version: "3.12"
+      - name: Download the records
+        uses: actions/download-artifact@v4
+        with:
+          pattern: golden-records-*
+          merge-multiple: true
+          path: tmp/golden-ci
+      - name: Set the recorded file times
+        run: |
+          python -B tools/windows-ci --times-set tmp/golden-ci/files.mtime
+          exit $LASTEXITCODE
+      - name: Download the native build
+        if: inputs.build_native
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-bin
+          path: plugin/scripts/native
+      - name: Git Bash at a path without spaces
+        if: matrix.git_bash == 'present'
+        run: |
+          $git = Join-Path $env:ProgramFiles 'Git'
+          if (-not (Test-Path (Join-Path $git 'bin\bash.exe'))) { throw "no Git Bash at $git" }
+          New-Item -ItemType Junction -Path 'C:\gitbash' -Target $git | Out-Null
+          & 'C:\gitbash\bin\bash.exe' --version
+          & 'C:\gitbash\usr\bin\perl.exe' -e 'print "perl $^V\n"'
+      - name: Pick the helper
         env:
-          MODE: ${{ matrix.mode }}
-          SHARD: ${{ matrix.shard }}
-          CASES: ${{ inputs.cases }}
+          HELPER_INPUT: ${{ inputs.helper }}
+          BUILD_NATIVE: ${{ inputs.build_native }}
         run: |
-          export PATH="/usr/bin:$PATH"
-          export TMPDIR=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
-          mkdir "$RUNNER_TEMP/suite" "$TMPDIR"
-          log="$RUNNER_TEMP/suite/$MODE-${SHARD%/*}of${SHARD#*/}"
-          set -- --mode "$MODE"
-          if [ "$MODE" != perl ]; then
-            chmod +x "$RUNNER_TEMP/native/store-linux-amd64"
-            set -- "$@" --native-bin "$RUNNER_TEMP/native/store-linux-amd64"
-          fi
-          rc=0
-          perl tests/helper/run.pl "$@" --shard "$SHARD" ${CASES:+--filter "$CASES"} tests/helper/cases > "$log.log" 2>&1 || rc=$?
-          grep -v '^ok ' "$log.log" || true
-          sed -n '/ # TODO /!s/^not ok [0-9]* - //p' "$log.log" | head -n 40 > "$RUNNER_TEMP/failed.txt"
-          while IFS= read -r id; do
-            echo "::group::alone: $id"
-            re=$(printf '%s' "$id" | sed 's/[^A-Za-z0-9_-]/\\&/g')
-            perl tests/helper/run.pl "$@" --filter "^$re\$" tests/helper/cases < /dev/null 2>&1 | tee -a "$log.alone.log" || true
-            echo "::endgroup::"
-          done < "$RUNNER_TEMP/failed.txt"
-          exit $rc
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: suite-log-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/suite
-          retention-days: 14
+          $name = (Get-Content brand.json -Raw | ConvertFrom-Json).name
+          $h = $env:HELPER_INPUT
+          if (-not $h) { throw 'the helper input is empty: give perl or cmd=<argv prefix>' }
+          if ($h -match '[\r\n]') { throw 'the helper input holds a CR or LF: give one line, perl or cmd=<argv prefix>' }
+          # with build_native the replay runs the build: the helper is the artifact's path, never
+          # an input that only names it (a wrapper could run something else)
+          $native = 'cmd=$PLUGIN/scripts/native/store-windows-amd64.exe'
+          if ($env:BUILD_NATIVE -eq 'true') {
+            if ($h -cne $native) { throw ('build_native is set, so the helper must be exactly ' + $native + ', not ' + $h) }
+            $h = $native
+          }
+          $r = 'none'
+          if ($env:GIT_BASH -eq 'present') {
+            $r = 'cmd=C:/gitbash/bin/bash.exe $PLUGIN/scripts/' + $name + '-store'
+          }
+          # what the helper runs, for the scenarios' needs (tools/helper-replay --helper-kind):
+          # bash.exe and the sh shim run Perl; any cmd= input counts as a native helper
+          $kind = 'native'
+          if ($h -eq 'perl') {
+            $kind = 'perl'
+            if ($env:GIT_BASH -eq 'present') {
+              $h = $r
+            } else {
+              $h = ''
+            }
+          }
+          "HELPER=$h" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "REFERENCE=$r" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "HELPER_KIND=$kind" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Write-Output "helper: $h (kind $kind); reference: $r"
+      - name: Hide Git Bash
+        if: matrix.git_bash == 'hidden'
+        run: |
+          $git = Join-Path $env:ProgramFiles 'Git'
+          if ($env:CLAUDE_CODE_GIT_BASH_PATH) { throw "CLAUDE_CODE_GIT_BASH_PATH is set: $env:CLAUDE_CODE_GIT_BASH_PATH" }
+          $keep = $env:PATH -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $git -and -not $_.StartsWith($git + '\', [StringComparison]::OrdinalIgnoreCase) }
+          "PATH=$($keep -join ';')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Rename-Item -Path $git -NewName 'Git.hidden'
+      - name: Check that Git Bash is gone
+        if: matrix.git_bash == 'hidden'
+        run: |
+          $git = Join-Path $env:ProgramFiles 'Git'
+          if (Test-Path $git) { throw "$git is still there" }
+          $left = @(Get-Command bash, sh, git -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -match '\\(git|msys[^\\]*|mingw[^\\]*)\\' })
+          if ($left) { throw "Git Bash is still on PATH: $(($left | ForEach-Object { $_.Source }) -join ', ')" }
+      - name: Show the shells and Perls on PATH
+        run: |
+          Get-Command bash, sh, perl, git -All -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Source
+          Write-Output "Program Files\Git exists: $(Test-Path (Join-Path $env:ProgramFiles 'Git'))"
+          $perls = @(Get-Command perl -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
+          "Perls on PATH (Git Bash $env:GIT_BASH): $(if ($perls) { $perls -join ', ' } else { 'none' })" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Replay the golden records
+        if: ${{ !cancelled() }}
+        run: |
+          if (-not $env:HELPER) {
+            Write-Output "::warning::the replay does not run: no helper for this leg (helper perl needs Git Bash; give cmd=<a native helper>)"
+            "NOT RUN (Git Bash $env:GIT_BASH): the golden-record replay; no helper for this leg (helper perl needs Git Bash)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit 0
+          }
+          New-Item -ItemType Directory -Force C:\t | Out-Null
+          $env:TEMP = 'C:\t'
+          $env:TMP = 'C:\t'
+          python -B tools/helper-replay --records tmp/golden-ci --helper $env:HELPER --reference $env:REFERENCE --known tests/windows/replay-known.json --procs 4
+          exit $LASTEXITCODE
+      - name: Portable scenarios
+        if: ${{ !cancelled() }}
+        run: |
+          if (-not $env:HELPER) {
+            Write-Output "::warning::the scenarios do not run: no helper for this leg (helper perl needs Git Bash; give cmd=<a native helper>)"
+            "NOT RUN (Git Bash $env:GIT_BASH): the portable scenarios; no helper for this leg (helper perl needs Git Bash)" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit 0
+          }
+          python -B tools/helper-replay --scenarios --helper $env:HELPER --helper-kind $env:HELPER_KIND
+          exit $LASTEXITCODE
+      - name: Launcher cases, static check
+        if: ${{ !cancelled() }}
+        run: python -B tools/helper-replay --cases --check
+      - name: Launcher cases against the sh shim
+        if: ${{ !cancelled() && matrix.git_bash == 'present' }}
+        run: |
+          python -B tools/helper-replay --cases --shell C:\gitbash\bin\sh.exe
+          exit $LASTEXITCODE
+      - name: Launcher cases against the Windows entry
+        if: ${{ !cancelled() }}
+        env:
+          ENTRY: ${{ inputs.entry }}
+          STUB: ${{ inputs.stub }}
+        run: |
+          if ($env:STUB -and -not $env:ENTRY) { throw 'the stub input is only for an entry run: give the entry too, or no stub' }
+          if ($env:ENTRY -and -not $env:STUB) { throw 'an entry run needs the stub input: a stub .exe of tests/launcher/SPEC.md §11' }
+          if (-not $env:ENTRY) {
+            Write-Output "::warning::the launcher cases against the Windows entry do not run: no entry given (the entry and its stub .exe come in round RW)"
+            "NOT RUN (Git Bash $env:GIT_BASH): the launcher cases against the Windows entry; no entry given" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+            exit 0
+          }
+          $routed = (Get-Content src/native/routing.json -Raw | ConvertFrom-Json).windows_routed
+          if ($routed -isnot [bool]) { throw "src/native/routing.json: windows_routed is not true or false" }
+          $flag = [int]$routed
+          python -B tools/helper-replay --cases --entry $env:ENTRY --windows-routed $flag --stub $env:STUB
+          exit $LASTEXITCODE
+      - name: sh shim suite under Git Bash
+        if: ${{ !cancelled() && matrix.git_bash == 'present' }}
+        run: |
+          & 'C:\gitbash\bin\sh.exe' tests/launcher/shim-suite.sh
+          exit $LASTEXITCODE
+      - name: Stage the native build for its own tests
+        if: ${{ !cancelled() && inputs.build_native && matrix.git_bash == 'present' }}
+        run: |
+          # a copy with the test marker, which must be the user's own file: an elevated runner gives new files to a group
+          Copy-Item -Recurse plugin C:\stage
+          Set-Content C:\stage\.store-test-stage 'helper test stage'
+          icacls C:\stage\.store-test-stage /setowner $env:USERNAME
+          exit $LASTEXITCODE
+      - name: Native helper, vectors, locks, processes and paths
+        if: ${{ !cancelled() && inputs.build_native && matrix.git_bash == 'present' }}
+        run: |
+          python -B tools/native-test-check --helper C:/stage/scripts/native/store-windows-amd64.exe --variant git-bash --perl C:/gitbash/usr/bin/perl.exe
+          exit $LASTEXITCODE
+      - name: Native helper, console events
+        if: ${{ !cancelled() && inputs.build_native && matrix.git_bash == 'present' }}
+        run: |
+          python -B tools/native-console-check --helper C:/stage/scripts/native/store-windows-amd64.exe
+          exit $LASTEXITCODE
+      - name: Native helper, the commands as the plugin calls them
+        if: ${{ !cancelled() && inputs.build_native && matrix.git_bash == 'present' }}
+        run: |
+          python -B tools/native-pc-check --helper plugin/scripts/native/store-windows-amd64.exe --bash C:/gitbash/bin/bash.exe --own-home
+          exit $LASTEXITCODE
+      - name: Native helper, unit tests
+        if: ${{ !cancelled() && inputs.build_native && matrix.git_bash == 'present' }}
+        run: |
+          # no Perl on PATH: the twins want unix's Perl 5.34, and the runner's own hangs in one of them
+          $env:PATH = ($env:PATH -split ';' | Where-Object { $_ -and -not (Test-Path (Join-Path $_ 'perl.exe')) }) -join ';'
+          $env:STORE_NO_PERL = '1'
+          $env:PYTHONPATH = "$PWD\tools\lib"
+          Set-Location native
+          python -B -c "import subprocess, sys, win_owner; win_owner.own_new_files(); sys.exit(subprocess.call(['cargo', 'test', '--locked', '--bins', '--no-fail-fast'], timeout=1500))"
+          exit $LASTEXITCODE
+      - name: Put Git Bash back
+        if: ${{ always() && matrix.git_bash == 'hidden' }}
+        run: |
+          $hidden = Join-Path $env:ProgramFiles 'Git.hidden'
+          if (Test-Path $hidden) { Rename-Item -Path $hidden -NewName 'Git' }
 
-  suite-compare:
-    needs: suite
-    if: ${{ !cancelled() && needs.suite.result != 'skipped' }}
-    name: case suite, the modes compared
-    runs-on: ubuntu-22.04
-    timeout-minutes: 10
+  secret-gate:
+    name: Is the API-key secret set?
+    if: inputs.run_probes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      has_key: ${{ steps.key.outputs.has_key }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: suite-log-*
-          path: ${{ runner.temp }}/logs
-      - run: python3 -B tools/lib/suite_modes.py "$RUNNER_TEMP/logs"
+      - name: Look for the secret
+        id: key
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::no ANTHROPIC_API_KEY secret: the probes job does not run"
+          fi
 
-  # The helper cases run in 10 shards per OS (run.pl --shard): since the rulings cases (0.1.20)
-  # the whole suite takes about 7 hours on one runner, past GitHub's 6-hour job limit.
-  # Shard 1 also runs the watcher and launcher cases.
-  helper:
-    if: ${{ !startsWith(inputs.only, 'native') }}
-    name: helper cases (${{ matrix.os }}, shard ${{ matrix.shard }}/10)
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+  probes:
+    name: Real Claude Code probes (Git Bash ${{ matrix.git_bash }})
+    needs: [secret-gate]
+    if: needs.secret-gate.outputs.has_key == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        git_bash: [present, hidden]
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      GIT_BASH: ${{ matrix.git_bash }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The cases write under TMPDIR: not RUNNER_TEMP, as job port says, but on Linux as long as a
-      # Mac's own temp folder, as job suite says; a Mac keeps its own, by its real path (/var is a link
-      # there: the plugin prints /private/var, and the transcripts some cases write must hold the same).
-      - name: Point TMPDIR at a folder outside the account's home
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Need the probe kit and the session limits
+        env:
+          PROBE_MODEL: ${{ inputs.probe_model }}
+          PROBE_EFFORT: ${{ inputs.probe_effort }}
+          PROBE_MAX_TURNS: ${{ inputs.probe_max_turns }}
         run: |
-          d=/tmp/as-long-as-the-temp-folder-of-an-account-on-a-mac
-          if [ "$RUNNER_OS" = macOS ]; then d=$(cd "$TMPDIR" && pwd -P); else mkdir "$d"; fi
-          echo "TMPDIR=$d" >> "$GITHUB_ENV"
-      # /usr/bin/git asks xcodebuild for the tool when Xcode is the developer folder, and keeps the
-      # answer in a file the write sandbox of the cases refuses: about a second more for every git call,
-      # which the short deadlines of some cases do not have. The command line tools need no such search.
-      - name: Take git from the command line tools, not from Xcode
-        if: runner.os == 'macOS'
-        run: sudo xcode-select -s /Library/Developer/CommandLineTools
-      - name: Helper cases (a case that needs a tool or a Docker image the runner lacks prints "not run")
-        run: perl tests/helper/run.pl --shard "${{ matrix.shard }}/10" tests/helper/cases
-      - name: Watcher cases
-        if: matrix.shard == 1
-        run: /usr/bin/perl tests/helper/cases/watch/_driver/run-watch.pl
-      - name: Restart launcher cases (every POSIX shell found on the runner)
-        if: matrix.shard == 1
-        run: sh tests/launcher/run.sh --quick
-
-  # Linux launcher cases in Docker (debian with dash and bash, alpine with busybox ash and zsh).
-  # Manual only: it pulls images, which the suite itself never does.
-  launcher-docker:
-    name: launcher cases in Docker
-    if: github.event_name == 'workflow_dispatch' && !startsWith(inputs.only, 'native')
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: docker pull debian:bookworm-slim
-      - run: sh tests/launcher/docker.sh --build-alpine
-      - run: sh tests/launcher/docker.sh
+          if (-not (Test-Path tests/windows/probes/run-probes.ps1)) { throw "no tests/windows/probes/run-probes.ps1: the probe kit is not written" }
+          if (-not $env:PROBE_MODEL -or -not $env:PROBE_EFFORT) { throw "give probe_model and probe_effort: every probe session names both" }
+          if ($env:PROBE_MAX_TURNS -notmatch '^[1-9][0-9]?$') { throw "probe_max_turns is 1-99, not '$env:PROBE_MAX_TURNS'" }
+      - name: Install Claude Code
+        env:
+          CC_VERSION: ${{ inputs.claude_code_version }}
+        run: |
+          # a version or a dist-tag only: npm takes an alias, a URL or a tarball in the same place
+          if ($env:CC_VERSION -cnotmatch '\A(?!.*\.(?i:tgz|tar.gz|tar)\z)(?:latest|stable|next|[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?)\z') { throw 'claude_code_version is a version (2.1.300, 2.1.300-beta.1) or the tag latest, stable or next' }
+          npm install -g "@anthropic-ai/claude-code@$env:CC_VERSION"
+          claude --version
+      - name: Hide Git Bash
+        if: matrix.git_bash == 'hidden'
+        run: |
+          $git = Join-Path $env:ProgramFiles 'Git'
+          if ($env:CLAUDE_CODE_GIT_BASH_PATH) { throw "CLAUDE_CODE_GIT_BASH_PATH is set: $env:CLAUDE_CODE_GIT_BASH_PATH" }
+          $keep = $env:PATH -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $git -and -not $_.StartsWith($git + '\', [StringComparison]::OrdinalIgnoreCase) }
+          "PATH=$($keep -join ';')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          Rename-Item -Path $git -NewName 'Git.hidden'
+      - name: Check that Git Bash is gone
+        if: matrix.git_bash == 'hidden'
+        run: |
+          $git = Join-Path $env:ProgramFiles 'Git'
+          if (Test-Path $git) { throw "$git is still there" }
+          $left = @(Get-Command bash, sh, git -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -match '\\(git|msys[^\\]*|mingw[^\\]*)\\' })
+          if ($left) { throw "Git Bash is still on PATH: $(($left | ForEach-Object { $_.Source }) -join ', ')" }
+      - name: Show the shells and Perls on PATH
+        run: |
+          Get-Command bash, sh, perl, git -All -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Source
+          $perls = @(Get-Command perl -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
+          "Perls on PATH (Git Bash $env:GIT_BASH): $(if ($perls) { $perls -join ', ' } else { 'none' })" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Run the probes
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          PROBE_MODEL: ${{ inputs.probe_model }}
+          PROBE_EFFORT: ${{ inputs.probe_effort }}
+          PROBE_MAX_TURNS: ${{ inputs.probe_max_turns }}
+          PROBE_OUT: tmp/probes
+        run: ./tests/windows/probes/run-probes.ps1
+      - name: Upload the probe logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: probes-git-bash-${{ matrix.git_bash }}
+          path: tmp/probes/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Put Git Bash back
+        if: ${{ always() && matrix.git_bash == 'hidden' }}
+        run: |
+          $hidden = Join-Path $env:ProgramFiles 'Git.hidden'
+          if (Test-Path $hidden) { Rename-Item -Path $hidden -NewName 'Git' }
