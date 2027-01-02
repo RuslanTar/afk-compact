@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3766
+#   S1 lines with =~, !~ or qr: 3768
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3766
+# Rows: 3768
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -3342,30 +3342,32 @@ plugin/helper/lib/util.pm:205	dirname	1	match	-	-	-	-	-	-	-	linear	-	m{/}		retur
 plugin/helper/lib/util.pm:206	dirname	1	subst	-	$	-	-	-	-	-	linear	-	s{/+[^/]*$}}		(my $d = $p) =~ s{/+[^/]*$}{};
 plugin/helper/lib/util.pm:213	basename	1	subst	-	$	-	-	-	-	-	linear	-	s{/+$}}		(my $b = $p) =~ s{/+$}{};
 plugin/helper/lib/util.pm:214	basename	1	subst	-	-	-	-	-	-	-	linear	-	s{^.*/}}		$b =~ s{^.*/}{};
-plugin/helper/lib/util.pm:230	root_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return $p if $p =~ m{\A/};
-plugin/helper/lib/util.pm:232	root_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A[A-Za-z]:[/\\]}		return undef unless ($os eq 'msys' || $os eq 'cygwin') && $p =~ m{\A[A-Za-z]:[/\\]};
-plugin/helper/lib/util.pm:235	root_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return defined $q && $q =~ m{\A/} ? $q : undef;
-plugin/helper/lib/util.pm:245	posix_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A[A-Za-z]:[/\\]}		return $p unless defined $p && !ref $p && $p =~ m{\A[A-Za-z]:[/\\]};
-plugin/helper/lib/util.pm:260	_drive_posix	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		if ($b !~ /[\x80-\xff]/) {
-plugin/helper/lib/util.pm:265	_drive_posix	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		$i++ while $i < @part && $part[$i] !~ /[\x80-\xff]/;
-plugin/helper/lib/util.pm:267	_drive_posix	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless defined $head && $head =~ m{\A/};
-plugin/helper/lib/util.pm:268	_drive_posix	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$head =~ s{/+\z}{};
-plugin/helper/lib/util.pm:279	_win_to_posix	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		if (test_mode() && defined $ENV{STORE_TEST_CYGDRIVE} && $ENV{STORE_TEST_CYGDRIVE} =~ m{\A/}) {
-plugin/helper/lib/util.pm:281	_win_to_posix	2	tr ; subst	- ; e	- ; -	- ; -	- ; -	- ; -	- ; -	- ; e	tr ; linear	- ; -	\\ -> / ; s{\A([A-Za-z]):}$top . '/' . lc $1}e		return sub { (my $x = $_[0]) =~ tr{\\}{/}; $x =~ s{\A([A-Za-z]):}{$top . '/' . lc $1}e; return $x };
-plugin/helper/lib/util.pm:296	win_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless defined $p && !ref $p && $p =~ m{\A/};
-plugin/helper/lib/util.pm:303	win_form	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		if ($b !~ /[\x80-\xff]/) {
-plugin/helper/lib/util.pm:308	win_form	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		$i++ while $i < @part && $part[$i] !~ /[\x80-\xff]/;
-plugin/helper/lib/util.pm:311	win_form	1	subst	-	-	-	-	-	-	-	linear	-	s{\\+\z}}		$head =~ s{\\+\z}{};
-plugin/helper/lib/util.pm:314	win_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A(?:[A-Za-z]:\\|\\\\)}		return undef unless defined $q && $q =~ m{\A(?:[A-Za-z]:\\|\\\\)};
-plugin/helper/lib/util.pm:322	_posix_to_win	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		if (test_mode() && defined $ENV{STORE_TEST_CYGDRIVE} && $ENV{STORE_TEST_CYGDRIVE} =~ m{\A/}) {
-plugin/helper/lib/util.pm:326	_posix_to_win	1	match	s	-	-	-	-	-	-	linear	\Q$top	m{\A\Q$top\E/([A-Za-z])(/.*)?\z}s		return undef unless $x =~ m{\A\Q$top\E/([A-Za-z])(/.*)?\z}s;
-plugin/helper/lib/util.pm:327	_posix_to_win	1	tr	-	-	-	-	-	-	-	tr	-	/ -> \\		(my $rest = $2 // '') =~ tr{/}{\\};
-plugin/helper/lib/util.pm:341	clean_path	1	match	-	-	-	-	-	-	-	linear	-	m{^/}		if ($p !~ m{^/}) {
-plugin/helper/lib/util.pm:415	read_tail	1	subst	-	-	-	-	-	-	-	linear	-	s/^[^\n]*\n//		if ($start > 0) { $data =~ s/^[^\n]*\n// }    # drop the partial first line
-plugin/helper/lib/util.pm:438	text	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		return $s if ref $s || utf8::is_utf8($s) || $s !~ /[\x80-\xff]/;
-plugin/helper/lib/util.pm:524	copy_new	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $fail = test_mode() && ($ENV{STORE_TEST_COPY_FAIL_AFTER} // '') =~ /\A[0-9]+\z/ ? $ENV{STORE_TEST_COPY_FAIL_AFTER} : undef;
-plugin/helper/lib/util.pm:526	copy_new	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $grow = test_mode() && ($ENV{STORE_TEST_COPY_GROW_AFTER} // '') =~ /\A[0-9]+\z/ ? $ENV{STORE_TEST_COPY_GROW_AFTER} : undef;
-plugin/helper/lib/util.pm:612	which	1	match	-	-	-	-	-	-	-	linear	-	m{/}		return $name if $name =~ m{/} && -x $name;
+plugin/helper/lib/util.pm:227	folder_name	1	tr	-	-	-	-	-	-	-	tr	-	\\ -> /		$p =~ tr{\\}{/};
+plugin/helper/lib/util.pm:228	folder_name	1	subst	e	-	-	-	-	-	e	linear	-	s{\A(?://[.?]/)?([A-Za-z]):/*\z}lc $1}e		$p =~ s{\A(?://[.?]/)?([A-Za-z]):/*\z}{lc $1}e;
+plugin/helper/lib/util.pm:245	root_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return $p if $p =~ m{\A/};
+plugin/helper/lib/util.pm:247	root_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A[A-Za-z]:[/\\]}		return undef unless ($os eq 'msys' || $os eq 'cygwin') && $p =~ m{\A[A-Za-z]:[/\\]};
+plugin/helper/lib/util.pm:250	root_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return defined $q && $q =~ m{\A/} ? $q : undef;
+plugin/helper/lib/util.pm:260	posix_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A[A-Za-z]:[/\\]}		return $p unless defined $p && !ref $p && $p =~ m{\A[A-Za-z]:[/\\]};
+plugin/helper/lib/util.pm:275	_drive_posix	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		if ($b !~ /[\x80-\xff]/) {
+plugin/helper/lib/util.pm:280	_drive_posix	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		$i++ while $i < @part && $part[$i] !~ /[\x80-\xff]/;
+plugin/helper/lib/util.pm:282	_drive_posix	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless defined $head && $head =~ m{\A/};
+plugin/helper/lib/util.pm:283	_drive_posix	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$head =~ s{/+\z}{};
+plugin/helper/lib/util.pm:294	_win_to_posix	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		if (test_mode() && defined $ENV{STORE_TEST_CYGDRIVE} && $ENV{STORE_TEST_CYGDRIVE} =~ m{\A/}) {
+plugin/helper/lib/util.pm:296	_win_to_posix	2	tr ; subst	- ; e	- ; -	- ; -	- ; -	- ; -	- ; -	- ; e	tr ; linear	- ; -	\\ -> / ; s{\A([A-Za-z]):}$top . '/' . lc $1}e		return sub { (my $x = $_[0]) =~ tr{\\}{/}; $x =~ s{\A([A-Za-z]):}{$top . '/' . lc $1}e; return $x };
+plugin/helper/lib/util.pm:311	win_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless defined $p && !ref $p && $p =~ m{\A/};
+plugin/helper/lib/util.pm:318	win_form	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		if ($b !~ /[\x80-\xff]/) {
+plugin/helper/lib/util.pm:323	win_form	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		$i++ while $i < @part && $part[$i] !~ /[\x80-\xff]/;
+plugin/helper/lib/util.pm:326	win_form	1	subst	-	-	-	-	-	-	-	linear	-	s{\\+\z}}		$head =~ s{\\+\z}{};
+plugin/helper/lib/util.pm:329	win_form	1	match	-	-	-	-	-	-	-	linear	-	m{\A(?:[A-Za-z]:\\|\\\\)}		return undef unless defined $q && $q =~ m{\A(?:[A-Za-z]:\\|\\\\)};
+plugin/helper/lib/util.pm:337	_posix_to_win	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		if (test_mode() && defined $ENV{STORE_TEST_CYGDRIVE} && $ENV{STORE_TEST_CYGDRIVE} =~ m{\A/}) {
+plugin/helper/lib/util.pm:341	_posix_to_win	1	match	s	-	-	-	-	-	-	linear	\Q$top	m{\A\Q$top\E/([A-Za-z])(/.*)?\z}s		return undef unless $x =~ m{\A\Q$top\E/([A-Za-z])(/.*)?\z}s;
+plugin/helper/lib/util.pm:342	_posix_to_win	1	tr	-	-	-	-	-	-	-	tr	-	/ -> \\		(my $rest = $2 // '') =~ tr{/}{\\};
+plugin/helper/lib/util.pm:356	clean_path	1	match	-	-	-	-	-	-	-	linear	-	m{^/}		if ($p !~ m{^/}) {
+plugin/helper/lib/util.pm:430	read_tail	1	subst	-	-	-	-	-	-	-	linear	-	s/^[^\n]*\n//		if ($start > 0) { $data =~ s/^[^\n]*\n// }    # drop the partial first line
+plugin/helper/lib/util.pm:453	text	1	match	-	-	-	-	-	-	-	linear	-	/[\x80-\xff]/		return $s if ref $s || utf8::is_utf8($s) || $s !~ /[\x80-\xff]/;
+plugin/helper/lib/util.pm:539	copy_new	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $fail = test_mode() && ($ENV{STORE_TEST_COPY_FAIL_AFTER} // '') =~ /\A[0-9]+\z/ ? $ENV{STORE_TEST_COPY_FAIL_AFTER} : undef;
+plugin/helper/lib/util.pm:541	copy_new	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9]+\z/		my $grow = test_mode() && ($ENV{STORE_TEST_COPY_GROW_AFTER} // '') =~ /\A[0-9]+\z/ ? $ENV{STORE_TEST_COPY_GROW_AFTER} : undef;
+plugin/helper/lib/util.pm:627	which	1	match	-	-	-	-	-	-	-	linear	-	m{/}		return $name if $name =~ m{/} && -x $name;
 plugin/helper/lib/watch.pm:30	_sid_ok	1	match	-	-	-	-	-	-	-	linear	-	/\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/		sub _sid_ok { return defined $_[0] && !ref $_[0] && $_[0] =~ /\A[0-9A-Za-z][0-9A-Za-z-]{7,63}\z/ }
 plugin/helper/lib/watch.pm:51	_class	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$e =~ s/\s+\z//;
 plugin/helper/lib/watch.pm:52	_class	1	match	-	-	-	-	-	-	-	linear	-	/\A[a-z][a-z0-9-]{0,39}\z/		return $e =~ /\A[a-z][a-z0-9-]{0,39}\z/ ? $e : 'internal';

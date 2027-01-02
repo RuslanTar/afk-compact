@@ -164,22 +164,22 @@ plugin/helper/lib/sweep.pm:131	run	code	chmod	0700		chmod 0700, util::dirname($d
 plugin/helper/lib/trial.pm:592	write_shadow	code	-	0600		return $p if util::write_excl($p, $text, 0600);
 plugin/helper/lib/usagerec.pm:177	note	code	-	0600		cachestate::_put($f, jsonc::encode_bytes({ schema => schema(), updated_at => _t($now), readings => \@keep }) . "\n", 0600) if defined $f;
 plugin/helper/lib/util.pm:110	iso	code	-	0005		$out .= sprintf('.%03d', int(($epoch - $s) * 1000 + 0.0005)) if $ms;
-plugin/helper/lib/util.pm:376	mkdir_p	code	mkdir	0700		if (!mkdir($dir, 0700)) {
-plugin/helper/lib/util.pm:378	mkdir_p	string	-	-		die "mkdir $dir: $!\n";
-plugin/helper/lib/util.pm:459	write_excl	code	-	0600		$mode //= 0600;
-plugin/helper/lib/util.pm:462	write_excl	code	sysopen	-		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, $mode)) {
-plugin/helper/lib/util.pm:468	write_excl	code	chmod	-		chmod $mode, $path;
-plugin/helper/lib/util.pm:475	write_atomic	code	-	0600		$mode //= 0600;
-plugin/helper/lib/util.pm:479	write_atomic	code	sysopen	-		sysopen($fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode) or die "create $tmp: $!\n";
-plugin/helper/lib/util.pm:482	write_atomic	code	chmod	-		chmod $mode, $tmp;
-plugin/helper/lib/util.pm:492	append	code	sysopen	0600		sysopen($fh, $path, O_WRONLY | O_APPEND | O_CREAT, 0600) or die "open $path: $!\n";
-plugin/helper/lib/util.pm:509	copy_new	code	-	0600		my $mode = $o{mode} // 0600;
-plugin/helper/lib/util.pm:518	copy_new	code	sysopen	-		if (sysopen($out, $t, O_WRONLY | O_CREAT | O_EXCL, $mode)) { $tmp = $t; last }
-plugin/helper/lib/util.pm:543	copy_new	code	chmod	-		chmod $mode, $tmp;
-plugin/helper/lib/util.pm:544	copy_new	code	utime	-		utime($o{times}[0], $o{times}[1], $tmp) if ref $o{times} eq 'ARRAY';
-plugin/helper/lib/util.pm:561	copy_file	code	-	0600		my $mode = $o{mode} // 0600;
-plugin/helper/lib/util.pm:566	copy_file	code	sysopen	-		if (!sysopen($out, $dst, $flags, $mode)) {
-plugin/helper/lib/util.pm:580	copy_file	code	chmod	-		chmod $mode, $dst;
+plugin/helper/lib/util.pm:391	mkdir_p	code	mkdir	0700		if (!mkdir($dir, 0700)) {
+plugin/helper/lib/util.pm:393	mkdir_p	string	-	-		die "mkdir $dir: $!\n";
+plugin/helper/lib/util.pm:474	write_excl	code	-	0600		$mode //= 0600;
+plugin/helper/lib/util.pm:477	write_excl	code	sysopen	-		if (!sysopen($fh, $path, O_WRONLY | O_CREAT | O_EXCL, $mode)) {
+plugin/helper/lib/util.pm:483	write_excl	code	chmod	-		chmod $mode, $path;
+plugin/helper/lib/util.pm:490	write_atomic	code	-	0600		$mode //= 0600;
+plugin/helper/lib/util.pm:494	write_atomic	code	sysopen	-		sysopen($fh, $tmp, O_WRONLY | O_CREAT | O_EXCL, $mode) or die "create $tmp: $!\n";
+plugin/helper/lib/util.pm:497	write_atomic	code	chmod	-		chmod $mode, $tmp;
+plugin/helper/lib/util.pm:507	append	code	sysopen	0600		sysopen($fh, $path, O_WRONLY | O_APPEND | O_CREAT, 0600) or die "open $path: $!\n";
+plugin/helper/lib/util.pm:524	copy_new	code	-	0600		my $mode = $o{mode} // 0600;
+plugin/helper/lib/util.pm:533	copy_new	code	sysopen	-		if (sysopen($out, $t, O_WRONLY | O_CREAT | O_EXCL, $mode)) { $tmp = $t; last }
+plugin/helper/lib/util.pm:558	copy_new	code	chmod	-		chmod $mode, $tmp;
+plugin/helper/lib/util.pm:559	copy_new	code	utime	-		utime($o{times}[0], $o{times}[1], $tmp) if ref $o{times} eq 'ARRAY';
+plugin/helper/lib/util.pm:576	copy_file	code	-	0600		my $mode = $o{mode} // 0600;
+plugin/helper/lib/util.pm:581	copy_file	code	sysopen	-		if (!sysopen($out, $dst, $flags, $mode)) {
+plugin/helper/lib/util.pm:595	copy_file	code	chmod	-		chmod $mode, $dst;
 plugin/helper/lib/watch/cache.pm:198	save	code	umask	-		my $old = umask 077;
 plugin/helper/lib/watch/cache.pm:199	save	code	sysopen	0600		my $ok = sysopen(my $fh, $path, O_RDWR | O_CREAT, 0600);
 plugin/helper/lib/watch/cache.pm:200	save	code	umask	-		umask $old;

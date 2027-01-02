@@ -1590,23 +1590,23 @@ plugin/helper/lib/userre.pm:429	S1	run	code	named	-	MEMO_MAX	-	-	-		else { %MEMO
 plugin/helper/lib/userre.pm:444	S1	first	code	measure	length	-	-	-	-		until => sub { $_[0][0] }, halt => $hit, memo => join("\0", "first.$hit", map { length($_) . ":$_" } @subj),
 plugin/helper/lib/userre.pm:445	S1	first	code	measure	length	-	-	-	-		size => do { my $t = 0; $t += length for @subj; $t });
 plugin/helper/lib/userre.pm:463	S1	capture	code	measure	length	-	-	-	-		}, memo => "capture\0$s", size => length $s);
-plugin/helper/lib/util.pm:393	S1	read_file	code	measure	read	-	-	-	bytes		my $n = read($fh, $data, $max);
-plugin/helper/lib/util.pm:410	S1	read_tail	code	measure	seek	-	-	-	-		seek($fh, $start, SEEK_SET);
-plugin/helper/lib/util.pm:448	S1	_write_all	code	measure	length	-	-	-	-		my $len = length $data;
-plugin/helper/lib/util.pm:450	S1	_write_all	code	measure	syswrite	-	-	-	-		my $n = syswrite($fh, $data, $len - $off, $off);
-plugin/helper/lib/util.pm:517	S2	copy_new	code	size	-	-	1_000_000_000	1_000_000_000	-		my $t = "$dir/." . basename($dst) . ".part-$$-" . int(rand(1_000_000_000));
-plugin/helper/lib/util.pm:530	S1	copy_new	code	measure,size	sysread	-	1 << 16	-	bytes		my $n = sysread($in, my $buf, 1 << 16);
-plugin/helper/lib/util.pm:572	S1	copy_file	code	measure,size	sysread	-	1 << 16	-	bytes		my $n = sysread($in, my $buf, 1 << 16);
-plugin/helper/lib/util.pm:594	S1	-	code	named	-	list_dir_max	-	-	-		sub list_dir_max {
-plugin/helper/lib/util.pm:630	S1	run	code	named,size	-	max_out	4 * 1024 * 1024	1024	-		my $max = $o{max_out} // 4 * 1024 * 1024;
-plugin/helper/lib/util.pm:680	S1	run	code	measure	length	-	-	-	-		if ($in_w && $off >= length $data) { close $in_w; undef $in_w }
-plugin/helper/lib/util.pm:691	S1	run	code	measure	syswrite,length	-	-	-	-		my $put = syswrite($in_w, $data, length($data) - $off, $off);
-plugin/helper/lib/util.pm:693	S1	run	code	measure	length	-	-	-	-		elsif (!$!{EINTR} && !$!{EAGAIN}) { $off = length $data }    # nobody reads it any more
-plugin/helper/lib/util.pm:696	S1	run	code	measure	sysread	-	-	65536	bytes		my $got = sysread($out_r, my $buf, 65536);
-plugin/helper/lib/util.pm:698	S1	run	code	measure	length	-	-	-	-		elsif (length($out) < $max) { $out .= $buf }
-plugin/helper/lib/util.pm:740	S1	rand_hex	code	measure	read	-	-	-	bytes		read($fh, $bytes, int(($n + 1) / 2));
-plugin/helper/lib/util.pm:743	S1	rand_hex	code	measure	length	-	-	-	-		if (length($bytes) < int(($n + 1) / 2)) {
-plugin/helper/lib/util.pm:746	S1	rand_hex	code	measure	substr	-	-	-	-		return substr(unpack('H*', $bytes), 0, $n);
+plugin/helper/lib/util.pm:408	S1	read_file	code	measure	read	-	-	-	bytes		my $n = read($fh, $data, $max);
+plugin/helper/lib/util.pm:425	S1	read_tail	code	measure	seek	-	-	-	-		seek($fh, $start, SEEK_SET);
+plugin/helper/lib/util.pm:463	S1	_write_all	code	measure	length	-	-	-	-		my $len = length $data;
+plugin/helper/lib/util.pm:465	S1	_write_all	code	measure	syswrite	-	-	-	-		my $n = syswrite($fh, $data, $len - $off, $off);
+plugin/helper/lib/util.pm:532	S2	copy_new	code	size	-	-	1_000_000_000	1_000_000_000	-		my $t = "$dir/." . basename($dst) . ".part-$$-" . int(rand(1_000_000_000));
+plugin/helper/lib/util.pm:545	S1	copy_new	code	measure,size	sysread	-	1 << 16	-	bytes		my $n = sysread($in, my $buf, 1 << 16);
+plugin/helper/lib/util.pm:587	S1	copy_file	code	measure,size	sysread	-	1 << 16	-	bytes		my $n = sysread($in, my $buf, 1 << 16);
+plugin/helper/lib/util.pm:609	S1	-	code	named	-	list_dir_max	-	-	-		sub list_dir_max {
+plugin/helper/lib/util.pm:645	S1	run	code	named,size	-	max_out	4 * 1024 * 1024	1024	-		my $max = $o{max_out} // 4 * 1024 * 1024;
+plugin/helper/lib/util.pm:695	S1	run	code	measure	length	-	-	-	-		if ($in_w && $off >= length $data) { close $in_w; undef $in_w }
+plugin/helper/lib/util.pm:706	S1	run	code	measure	syswrite,length	-	-	-	-		my $put = syswrite($in_w, $data, length($data) - $off, $off);
+plugin/helper/lib/util.pm:708	S1	run	code	measure	length	-	-	-	-		elsif (!$!{EINTR} && !$!{EAGAIN}) { $off = length $data }    # nobody reads it any more
+plugin/helper/lib/util.pm:711	S1	run	code	measure	sysread	-	-	65536	bytes		my $got = sysread($out_r, my $buf, 65536);
+plugin/helper/lib/util.pm:713	S1	run	code	measure	length	-	-	-	-		elsif (length($out) < $max) { $out .= $buf }
+plugin/helper/lib/util.pm:755	S1	rand_hex	code	measure	read	-	-	-	bytes		read($fh, $bytes, int(($n + 1) / 2));
+plugin/helper/lib/util.pm:758	S1	rand_hex	code	measure	length	-	-	-	-		if (length($bytes) < int(($n + 1) / 2)) {
+plugin/helper/lib/util.pm:761	S1	rand_hex	code	measure	substr	-	-	-	-		return substr(unpack('H*', $bytes), 0, $n);
 plugin/helper/lib/watch.pm:110	S4	on_stop	code	compare	-	-	$deadline < 1e9	-	-		my $hard = !defined $deadline ? $start + 3 : $deadline < 1e9 ? $start + $deadline : $deadline;
 plugin/helper/lib/watch/alerts.pm:166	S1	deliver	code	measure	length	-	-	-	-		if ($ctx->{away} && length $mark) {
 plugin/helper/lib/watch/bundle.pm:36	S1	-	code	named	-	DEFLATE_RATIO_MAX	-	-	-		our $DEFLATE_RATIO_MAX = 50;

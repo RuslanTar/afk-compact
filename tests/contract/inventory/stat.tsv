@@ -672,20 +672,20 @@ plugin/helper/lib/trial.pm:489	S1	facts	code,string	var:stat,string:stat	-,-	-,-
 plugin/helper/lib/trial.pm:513	S1	facts	string,code	string:stat,var:stat,var:stat,var:stat	-,-,-,-	-,-,-,-	-		"\$ git diff --stat\n" . (defined $stat ? ($stat eq '' ? '(no changes)' : $stat) : $na),
 plugin/helper/lib/trial.pm:558	S2	old_reply	code	_real	resolves	-	W-FS-4		my $base = _real(dir() . "/old/$repo/$ticket");
 plugin/helper/lib/trial.pm:559	S1	old_reply	code	-f,_real	yes,resolves	expr,-	W-FS-4		my $rp = $p =~ m{^/} && -f $p ? _real($p) : undef;
-plugin/helper/lib/util.pm:342	S1	clean_path	code	getcwd	resolves	-	W-FS-4		$base //= do { require Cwd; Cwd::getcwd() };
-plugin/helper/lib/util.pm:355	S1	-	code	real_path	resolves	-	W-FS-4		sub real_path {
-plugin/helper/lib/util.pm:362	S1	real_path	code	-e	yes	expr	-		while ($head ne '/' && !-e $head) {
-plugin/helper/lib/util.pm:367	S1	real_path	code	abs_path	resolves	-	W-FS-4		my $real = Cwd::abs_path(fsb($head)) // fsb($head);
-plugin/helper/lib/util.pm:373	S1	mkdir_p	code	-d	yes	expr	-		return 1 if -d $dir;
-plugin/helper/lib/util.pm:375	S1	mkdir_p	code	-d	yes	expr	-		mkdir_p($parent) unless -d $parent || $parent eq $dir;
-plugin/helper/lib/util.pm:377	S1	mkdir_p	code	-d	yes	expr	-		return 1 if -d $dir;
-plugin/helper/lib/util.pm:390	S1	read_file	code	-d	n/a (fstat)	fh	-		if (-d $fh) { close $fh; return undef }
-plugin/helper/lib/util.pm:408	S1	read_tail	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
-plugin/helper/lib/util.pm:510	S1	copy_new	code	-e,-l	yes,no	expr,expr	W-FS-4		return -1 if -e $dst || -l $dst;
-plugin/helper/lib/util.pm:512	S1	copy_new	code	stat	n/a (fstat)	fh	-		my @s0 = stat $in;
-plugin/helper/lib/util.pm:538	S1	copy_new	code	stat	n/a (fstat)	fh	-		my @s1 = stat $in;
-plugin/helper/lib/util.pm:612	S1	which	code	-x	yes	expr	-		return $name if $name =~ m{/} && -x $name;
-plugin/helper/lib/util.pm:616	S1	which	code	-f,-x	yes,yes	expr,_ (from -f)	-		return $p if -f $p && -x _;
+plugin/helper/lib/util.pm:357	S1	clean_path	code	getcwd	resolves	-	W-FS-4		$base //= do { require Cwd; Cwd::getcwd() };
+plugin/helper/lib/util.pm:370	S1	-	code	real_path	resolves	-	W-FS-4		sub real_path {
+plugin/helper/lib/util.pm:377	S1	real_path	code	-e	yes	expr	-		while ($head ne '/' && !-e $head) {
+plugin/helper/lib/util.pm:382	S1	real_path	code	abs_path	resolves	-	W-FS-4		my $real = Cwd::abs_path(fsb($head)) // fsb($head);
+plugin/helper/lib/util.pm:388	S1	mkdir_p	code	-d	yes	expr	-		return 1 if -d $dir;
+plugin/helper/lib/util.pm:390	S1	mkdir_p	code	-d	yes	expr	-		mkdir_p($parent) unless -d $parent || $parent eq $dir;
+plugin/helper/lib/util.pm:392	S1	mkdir_p	code	-d	yes	expr	-		return 1 if -d $dir;
+plugin/helper/lib/util.pm:405	S1	read_file	code	-d	n/a (fstat)	fh	-		if (-d $fh) { close $fh; return undef }
+plugin/helper/lib/util.pm:423	S1	read_tail	code	-s	n/a (fstat)	fh	-		my $size = -s $fh;
+plugin/helper/lib/util.pm:525	S1	copy_new	code	-e,-l	yes,no	expr,expr	W-FS-4		return -1 if -e $dst || -l $dst;
+plugin/helper/lib/util.pm:527	S1	copy_new	code	stat	n/a (fstat)	fh	-		my @s0 = stat $in;
+plugin/helper/lib/util.pm:553	S1	copy_new	code	stat	n/a (fstat)	fh	-		my @s1 = stat $in;
+plugin/helper/lib/util.pm:627	S1	which	code	-x	yes	expr	-		return $name if $name =~ m{/} && -x $name;
+plugin/helper/lib/util.pm:631	S1	which	code	-f,-x	yes,yes	expr,_ (from -f)	-		return $p if -f $p && -x _;
 plugin/helper/lib/watch/alerts.pm:157	S1	deliver	code	-e	yes	expr	-		next if -e "$dir/$r->{alert_id}" || exists $ex->{closed}{ $r->{alert_id} };
 plugin/helper/lib/watch/bundle.pm:133	S1	unzip	code	key:symlink	-	-	-		symlink => ((($made >> 8) == 3) && (($mode & 0170000) == 0120000)) ? 1 : 0,
 plugin/helper/lib/watch/cache.pm:76	S1	load	code	stat	yes	-	-		my @f = stat $streams{$name};
