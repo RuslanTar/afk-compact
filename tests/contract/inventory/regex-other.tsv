@@ -233,17 +233,17 @@ plugin/helper/lib/secrets.pm:37	S2	_matches	0	pos	-	-	-	pos()	-	-	-	-	-	-		if ($
 plugin/helper/lib/secrets.pm:40	S2	_matches	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		$s = $+[1] if $r->{lead} && defined $+[1];
 plugin/helper/lib/secrets.pm:41	S2	_matches	0	pos	-	-	-	$-[..],$#+,pos()	-	-	-	-	-	-		if ($r->{trail} && defined $-[$#+] && $-[$#+] > $s) { $e = $-[$#+]; pos($text) = $e }
 plugin/helper/lib/secrets.pm:84	S1	_path_shaped	1	split	-	-	-	-	-	-	-	linear	-	m{/}		my @seg = grep { length } split m{/}, $m;
-plugin/helper/lib/settings.pm:436	S1	load_source	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @s = grep { $_ ne '' } split m{/+}, $root // '';
-plugin/helper/lib/settings.pm:480	S1	_marketplace_of	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		for my $l (grep { defined $_ && m{\A/} } @loc) {
-plugin/helper/lib/settings.pm:528	S1	options_key	1	split	-	-	-	-	-	-	-	linear	-	/\@/		my @cand = grep { (split /\@/, $_, 2)[0] eq $brand } sort keys %{ ref $pc eq 'HASH' ? $pc : {} };
-plugin/helper/lib/settings.pm:583	S1	config_key_info	1	split	-	-	-	-	-	-	-	linear	-	/\@/		my @cand = grep { (split /\@/, $_, 2)[0] eq $brand } sort keys %$pc;
-plugin/helper/lib/settings.pm:839	S2	ticket	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		($s0, $e0) = ($-[0], $+[0]);
-plugin/helper/lib/settings.pm:840	S2	ticket	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		($s1, $e1) = ($-[1], $+[1]) if @- > 1 && defined $-[1];
-plugin/helper/lib/settings.pm:931	S1	list	1	split	-	-	-	-	-	-	-	linear	-	/;/		return grep { $_ ne '' } map { trim($_) } split /;/, $v;
-plugin/helper/lib/settings.pm:950	S1	limits	1	match	-	$	-	-	\d	-	-	linear	-	/^-?\d+(\.\d+)?$/		my ($lo, $hi) = map { (defined $_ && !ref $_ && /^-?\d+(\.\d+)?$/) ? 0 + $_ : undef } ($u->{min}, $u->{max});
-plugin/helper/lib/settings.pm:1028	S3	-	1	string	-	$	-	-	-	-	-	linear	-	'(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)'		our @PROD_FALLBACK = ({ id => 'prod-token', re => '(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)' });
-plugin/helper/lib/settings.pm:1122	S1	protected	1	split	-	-	-	-	-	-	-	linear	-	/(\*\*|\*|\?)/		grep { $_ ne '' } split /(\*\*|\*|\?)/, $g;
-plugin/helper/lib/settings.pm:1133	S1	_branch_glob_ok	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A\./ ; m{/}		return 0 if grep { /\A\./ } split m{/}, $g;
+plugin/helper/lib/settings.pm:464	S1	load_source	1	split	-	-	-	-	-	-	-	linear	-	m{/+}		my @s = grep { $_ ne '' } split m{/+}, $root // '';
+plugin/helper/lib/settings.pm:508	S1	_marketplace_of	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		for my $l (grep { defined $_ && m{\A/} } @loc) {
+plugin/helper/lib/settings.pm:556	S1	options_key	1	split	-	-	-	-	-	-	-	linear	-	/\@/		my @cand = grep { (split /\@/, $_, 2)[0] eq $brand } sort keys %{ ref $pc eq 'HASH' ? $pc : {} };
+plugin/helper/lib/settings.pm:611	S1	config_key_info	1	split	-	-	-	-	-	-	-	linear	-	/\@/		my @cand = grep { (split /\@/, $_, 2)[0] eq $brand } sort keys %$pc;
+plugin/helper/lib/settings.pm:867	S2	ticket	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		($s0, $e0) = ($-[0], $+[0]);
+plugin/helper/lib/settings.pm:868	S2	ticket	0	pos	-	-	-	$-[..],$+[..]	-	-	-	-	-	-		($s1, $e1) = ($-[1], $+[1]) if @- > 1 && defined $-[1];
+plugin/helper/lib/settings.pm:959	S1	list	1	split	-	-	-	-	-	-	-	linear	-	/;/		return grep { $_ ne '' } map { trim($_) } split /;/, $v;
+plugin/helper/lib/settings.pm:978	S1	limits	1	match	-	$	-	-	\d	-	-	linear	-	/^-?\d+(\.\d+)?$/		my ($lo, $hi) = map { (defined $_ && !ref $_ && /^-?\d+(\.\d+)?$/) ? 0 + $_ : undef } ($u->{min}, $u->{max});
+plugin/helper/lib/settings.pm:1056	S3	-	1	string	-	$	-	-	-	-	-	linear	-	'(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)'		our @PROD_FALLBACK = ({ id => 'prod-token', re => '(^|[^A-Za-z0-9])([Pp][Rr][Oo][Dd]|[Pp][Rr][Oo][Dd][Uu][Cc][Tt][Ii][Oo][Nn]|[Pp][Rr][Dd])([^A-Za-z0-9]|$)' });
+plugin/helper/lib/settings.pm:1150	S1	protected	1	split	-	-	-	-	-	-	-	linear	-	/(\*\*|\*|\?)/		grep { $_ ne '' } split /(\*\*|\*|\?)/, $g;
+plugin/helper/lib/settings.pm:1161	S1	_branch_glob_ok	2	match ; split	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/\A\./ ; m{/}		return 0 if grep { /\A\./ } split m{/}, $g;
 plugin/helper/lib/settings_write.pm:77	S2	_skip	0	pos	-	-	-	pos()	-	-	-	-	-	-		pos($$t) = $p;
 plugin/helper/lib/settings_write.pm:79	S2	_skip	0	pos	-	-	-	pos()	-	-	-	-	-	-		return pos($$t);
 plugin/helper/lib/settings_write.pm:258	S2	_entry_bad	0	pos	-	-	-	$+[..]	-	-	-	-	-	-		my $src = settings::trim(substr($e, $+[0]));

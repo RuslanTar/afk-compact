@@ -13,9 +13,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 devices, account, platform: 43
+#   S1 devices, account, platform: 44
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '/dev/|/proc/|\bgetpw(?:uid|nam|ent)\b|\bgetlogin\b|\bgetgr\w+\b|\$\^O\b|\$<|\$>|\buname\b|\bgete?[ug]id\b|(?:^|[^|(\\$])\$[()]|\$Config\{|\bConfig::|\bSys::Hostname\b|(?:^|[^$@%&:>\w])hostname\s*\(' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 43
+# Rows: 44
 site	sub	in	kind	windows	decision	code
 plugin/helper/cmd/cache.pl:52	bar_opts	code	$^O	platform branch		my $ascii = $opt->{ascii} || (defined $loc && $loc !~ /utf-?8/i) || ($^O eq 'msys' && !defined $ENV{WT_SESSION}) ? 1 : 0;
 plugin/helper/cmd/smoke.pl:73	bundled_types	string	$< (uid)	W-FS-7		my $base = util::real_path("$tmp/claude-$<") // "$tmp/claude-$<";
@@ -32,7 +32,8 @@ plugin/helper/lib/lock.pm:225	_named	code	$^O	platform branch		return 1 if $^O e
 plugin/helper/lib/plugver.pm:155	machine	code	$^O	platform branch		} elsif ($^O eq 'darwin') {
 plugin/helper/lib/restart.pm:35	os_name	code	$^O	platform branch		sub os_name { return util::test_mode() && ($ENV{STORE_TEST_OS} // '') ne '' ? $ENV{STORE_TEST_OS} : $^O }
 plugin/helper/lib/restart.pm:187	private_dir	code	$< (uid)	W-FS-7		return 'owner' unless $st[4] == $<;
-plugin/helper/lib/settings.pm:325	account_home	code	getpwuid,$< (uid)	W-FS-7		sub account_home { my $h = (getpwuid($<))[7]; return defined $h && $h ne '' ? $h : undef }
+plugin/helper/lib/settings.pm:332	account_home	code	getpwuid,$< (uid)	W-FS-7		my $h = (getpwuid($<))[7];
+plugin/helper/lib/settings.pm:346	_win_profile	code	getpwuid,$< (uid)	W-FS-7		my $comment = $proc eq '/proc' ? (getpwuid($<))[6] : util::read_file("$proc/self/gecos");
 plugin/helper/lib/skills/core.pm:150	host	code	uname	W-PROC-5		sub host { my @u = POSIX::uname(); return $u[1] // 'unknown' }
 plugin/helper/lib/skills/gitfacts.pm:16	usable	code	$^O	platform branch		if ($^O eq 'darwin' && $git eq '/usr/bin/git') {
 plugin/helper/lib/skills/prune.pm:398	_fold_os	code	$^O	platform branch		sub _fold_os { return ($^O eq 'darwin' || $^O eq 'msys' || $^O eq 'cygwin' || $^O eq 'MSWin32') ? 1 : 0 }

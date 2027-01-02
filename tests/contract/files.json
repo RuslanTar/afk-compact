@@ -6949,7 +6949,7 @@
       "what": "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/settings.json (settings::config_dir)",
       "form": "JSON: Claude Code's user settings; the helper reads pluginConfigs.<plugin>.options (handoff_root, log_dir, ...)",
       "who": "every subcommand that reads a setting (settings::_settings_file_options)",
-      "src": "plugin/helper/lib/settings.pm:566",
+      "src": "plugin/helper/lib/settings.pm:594",
       "anchor": "my $raw = util::read_file($file);"
     },
     {

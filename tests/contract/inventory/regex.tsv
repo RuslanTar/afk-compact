@@ -39,9 +39,9 @@
 #   decision  empty: the R0b/slice decision for the site
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 lines with =~, !~ or qr: 3763
+#   S1 lines with =~, !~ or qr: 3766
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '=~|!~|\bqr\b' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 3763
+# Rows: 3766
 site	sub	n	kind	flags	dollar	space	g	unicode	case	ge	engine	interp	pattern	decision	code
 plugin/helper/cmd/auto.pl:14	-	3	qr ; qr ; qr	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	qr/message|esc|clear|exit/ ; qr/continue|resume|digest|handoff/ ; qr/2-nonok|thrash|cap/		my %WORD = (how => qr/message|esc|clear|exit/, kind => qr/continue|resume|digest|handoff/, reason => qr/2-nonok|thrash|cap/);
 plugin/helper/cmd/auto.pl:15	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/continue|handoff|person|other/		my %TURN = (kind => qr/continue|handoff|person|other/);
@@ -1799,59 +1799,62 @@ plugin/helper/lib/sessions.pm:566	_live	1	match	-	$	-	-	\d	-	-	linear	-	/^(\d+-\
 plugin/helper/lib/settings.pm:256	native_form	1	match	-	-	-	-	-	-	-	linear	-	/\Anative(?:-plus)?\z/		return ref $v eq 'HASH' && ($v->{summary_form} // '') =~ /\Anative(?:-plus)?\z/ && !$v->{rulings_pages} ? 1 : 0;
 plugin/helper/lib/settings.pm:296	_coerce	2	match ; match	i ; i	- ; -	- ; -	- ; -	- ; -	/i ; /i	- ; -	linear ; linear	- ; -	/\A(?:1|true|yes|on)\z/i ; /\A(?:0|false|no|off)\z/i		if ($ONOFF{$key}) { return 1 if $v =~ /\A(?:1|true|yes|on)\z/i; return 0 if $v =~ /\A(?:0|false|no|off)\z/i; return undef }
 plugin/helper/lib/settings.pm:297	_coerce	1	match	i	$	-	-	-	/i	-	linear	-	/^(1|true|yes|on)$/i		return ($v =~ /^(1|true|yes|on)$/i) ? 1 : 0;
-plugin/helper/lib/settings.pm:431	load_source	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		$root = ctx::root() unless defined $root && $root =~ m{\A/};
-plugin/helper/lib/settings.pm:439	load_source	1	match	-	-	-	-	-	-	-	linear	\Q$b	/\A\Q$b\E(?:~g[0-9]+)?\z/		elsif (@s >= 4 && $s[-4] eq 'plugins' && $s[-3] eq 'synced' && $s[-1] =~ /\A\Q$b\E(?:~g[0-9]+)?\z/) { $r = { kind => 'synced', mkt => 'synced' } }
-plugin/helper/lib/settings.pm:442	load_source	1	subst	-	-	-	-	-	-	-	fancy:lookbehind	-	s{(?<=.)/+\z}}		$pd =~ s{(?<=.)/+\z}{};
-plugin/helper/lib/settings.pm:443	load_source	1	match	-	-	-	-	-	-	-	linear	-	m{/data/([^/]+)\z}		my ($dn) = $pd =~ m{/data/([^/]+)\z};
-plugin/helper/lib/settings.pm:445	load_source	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $m = !$inl && defined $root && $root =~ m{\A/} ? _marketplace_of($root, $cfg) : undef;
-plugin/helper/lib/settings.pm:461	_marketplace_of	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless $cfg =~ m{\A/};
-plugin/helper/lib/settings.pm:470	_marketplace_of	1	match	-	-	-	-	-	-	-	linear	-	m{[/\x00-\x1f]}		next unless ref $e eq 'HASH' && $name ne '' && $name !~ m{[/\x00-\x1f]};
-plugin/helper/lib/settings.pm:482	_marketplace_of	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$lr =~ s{/+\z}{};
-plugin/helper/lib/settings.pm:489	_marketplace_of	1	match	-	-	\s	-	-	-	-	fancy:lookbehind	\Q$b,\Q$name	/(?<!\\)"\Q$b\E\@\Q$name\E"\s*:\s*\[\s*\{/		push @hit, $name if $inst =~ /(?<!\\)"\Q$b\E\@\Q$name\E"\s*:\s*\[\s*\{/;
-plugin/helper/lib/settings.pm:499	_install_of_data	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless $cfg =~ m{\A/};
-plugin/helper/lib/settings.pm:503	_install_of_data	1	match	g	-	\s	-	-	-	-	fancy:lookbehind	\Q$b	/(?<!\\)"\Q$b\E\@([^"\\\x00-\x1f]+)"\s*:\s*\[\s*\{/g		while ($inst =~ /(?<!\\)"\Q$b\E\@([^"\\\x00-\x1f]+)"\s*:\s*\[\s*\{/g) {
-plugin/helper/lib/settings.pm:506	_install_of_data	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9_-]/-/g		(my $id = "$b\@$m") =~ s/[^A-Za-z0-9_-]/-/g;
-plugin/helper/lib/settings.pm:715	resolve	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:run|skip-spend|skip)\z/		if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
-plugin/helper/lib/settings.pm:723	resolve	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:handoff|native|native-plus)\z/		if ($x !~ /\A(?:handoff|native|native-plus)\z/) { push @notes, 'summary_form: not handoff, native or native-plus, handoff used'; $x = 'handoff' }
-plugin/helper/lib/settings.pm:731	resolve	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:off|shadow|on)\z/		if ($x !~ /\A(?:off|shadow|on)\z/) { push @notes, 'restart_on_update: not off, shadow or on, off used'; $x = 'off' }
-plugin/helper/lib/settings.pm:785	_decimal	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s+//		$t =~ s/\A\s+//;
-plugin/helper/lib/settings.pm:786	_decimal	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$t =~ s/\s+\z//;
-plugin/helper/lib/settings.pm:788	_decimal	1	match	-	-	-	-	-	-	-	linear	-	/\A0([xXoObB])([0-9a-fA-F]+)\z/		if ($t =~ /\A0([xXoObB])([0-9a-fA-F]+)\z/) {
-plugin/helper/lib/settings.pm:790	_decimal	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[^0-7]/ ; /[^01]/		return undef if ($p eq 'o' && $d =~ /[^0-7]/) || ($p eq 'b' && $d =~ /[^01]/);
-plugin/helper/lib/settings.pm:794	_decimal	1	match	-	-	-	-	-	-	-	linear	-	/\A[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?\z/		return undef unless $t =~ /\A[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?\z/;
-plugin/helper/lib/settings.pm:818	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/		our $TICKET_ID = qr/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/;
-plugin/helper/lib/settings.pm:823	ticket_re	1	qr	-	-	-	-	-	-	-	dynamic	$TICKET_DEFAULT	qr/$TICKET_DEFAULT/		return { re => qr/$TICKET_DEFAULT/, custom => 0, invalid => 0 } if _unset($p) || ref $p || $p eq $TICKET_DEFAULT;
-plugin/helper/lib/settings.pm:825	ticket_re	1	qr	-	-	-	-	-	-	-	dynamic	$TICKET_DEFAULT	qr/$TICKET_DEFAULT/		return $re ? { re => $re, custom => 1, invalid => 0 } : { re => qr/$TICKET_DEFAULT/, custom => 0, invalid => 1 };
-plugin/helper/lib/settings.pm:831	ticket	1	qr	-	-	-	-	-	-	-	dynamic	$TICKET_DEFAULT	qr/$TICKET_DEFAULT/		my $tr = $default_only ? { re => qr/$TICKET_DEFAULT/, custom => 0 } : ticket_re($r);
-plugin/helper/lib/settings.pm:838	ticket	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tr->{re}	$tr->{re}		return undef unless $s =~ $tr->{re};
-plugin/helper/lib/settings.pm:843	ticket	1	dyn =~	-	?	?	?	?	?	-	dynamic	$TICKET_ID	$TICKET_ID		return $id =~ $TICKET_ID ? $id : undef;
-plugin/helper/lib/settings.pm:864	secret_extra	1	match	s	-	-	-	-	-	-	linear	-	/\A(HARD|WARN|NAME):(.+)\z/s		my ($kind, $body) = $e[$i] =~ /\A(HARD|WARN|NAME):(.+)\z/s;
-plugin/helper/lib/settings.pm:867	secret_extra	1	subst	gi	-	-	-	-	/i	-	linear	-	s/\\x3b/;/gi		(my $g = $body) =~ s/\\x3b/;/gi;
-plugin/helper/lib/settings.pm:868	secret_extra	1	match	-	-	-	-	-	-	-	linear	-	m{/}		if ($g =~ m{/} || length($g) > 200) { push @invalid, $n; next }
-plugin/helper/lib/settings.pm:893	glob_linear	1	match	g	-	-	-	-	-	-	linear	-	/(\*+)/g		my @st = $g =~ /(\*+)/g;
-plugin/helper/lib/settings.pm:900	glob_re	2	qr ; qr	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	qr/(\*\*|\*|\?)/ ; qr/(\*|\?)/		my @tok = grep { $_ ne '' } split($dbl ? qr/(\*\*|\*|\?)/ : qr/(\*|\?)/, $g);
-plugin/helper/lib/settings.pm:923	glob_re	1	qr	s	-	-	-	-	-	-	dynamic	$rx	qr/$rx/s		return qr/$rx/s;
-plugin/helper/lib/settings.pm:940	trim	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s+//		$s =~ s/\A\s+//;
-plugin/helper/lib/settings.pm:941	trim	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$s =~ s/\s+\z//;
-plugin/helper/lib/settings.pm:990	relaunch	1	match	-	$	-	-	-	-	-	linear	-	/^(on|shadow|off)$/		if ($auto !~ /^(on|shadow|off)$/) { push @invalid, { key => 'relaunch_auto', value => $v->{relaunch_auto} }; $auto = 'off' }
-plugin/helper/lib/settings.pm:995	relaunch	1	match	-	-	-	-	-	-	-	linear	-	/^\^/		my $re = ($i < $ALLOW_MAX && $p =~ /^\^/) ? pattern_ok($p, $ALLOW_LEN) : undef;
-plugin/helper/lib/settings.pm:1036	-	1	qr	-	-	\s	-	\w	-	-	linear	-	qr/\\[pP]\s*\{[^}]*?[=:]\s*[^\w\s}]/		our $WILDCARD_RE = qr/\\[pP]\s*\{[^}]*?[=:]\s*[^\w\s}]/;
-plugin/helper/lib/settings.pm:1037	wildcard_prop	1	dyn =~	-	?	?	?	?	?	-	dynamic	$WILDCARD_RE)	$WILDCARD_RE)		sub wildcard_prop { my ($p) = @_; return (defined $p && !ref $p && $p =~ $WILDCARD_RE) ? 1 : 0 }
-plugin/helper/lib/settings.pm:1041	pattern_ok	1	match	-	-	-	-	-	-	-	linear	-	/\(\?\??\{|\(\*/		return undef if $p =~ /\(\?\??\{|\(\*/ || wildcard_prop($p);
-plugin/helper/lib/settings.pm:1042	pattern_ok	1	qr	-	-	-	-	-	-	-	dynamic	$p	qr/$p/		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
-plugin/helper/lib/settings.pm:1056	prod	1	qr	-	-	-	-	-	-	-	dynamic	$c->{re}	qr/$c->{re}/		my $re = eval { qr/$c->{re}/ } or next;
-plugin/helper/lib/settings.pm:1077	prod_class	1	match	-	-	-	-	-	-	-	linear	-	/\Auser-/		my $user = sub { $_[0]{user} || ($_[0]{id} // '') =~ /\Auser-/ };
-plugin/helper/lib/settings.pm:1082	prod_class	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		if (grep { $_ =~ $re } @t) { $ship = $i; last }
-plugin/helper/lib/settings.pm:1116	protected	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		(my $g = lc $e[$i]) =~ s{\Arefs/heads/}{};
-plugin/helper/lib/settings.pm:1123	protected	1	qr	s	-	-	-	-	-	-	dynamic	$rx	qr/\A$rx\z/s		push @globs, { id => 'user-branch-' . ($i + 1), re => qr/\A$rx\z/s, at => $i + 1, linear => 0 };
-plugin/helper/lib/settings.pm:1131	_branch_glob_ok	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	m{\A[!/-]} ; m{(?:/|\.|\.lock)\z} ; m{\.\.|//|\@\{}		return 0 if $g =~ m{\A[!/-]} || $g =~ m{(?:/|\.|\.lock)\z} || $g =~ m{\.\.|//|\@\{};
-plugin/helper/lib/settings.pm:1132	_branch_glob_ok	1	match	-	-	-	-	-	-	-	linear	-	m{[\x00-\x20\x7f~^:\[\]\\(){}|\$]}		return 0 if $g =~ m{[\x00-\x20\x7f~^:\[\]\\(){}|\$]};
-plugin/helper/lib/settings.pm:1147	protected_user	1	dyn =~	-	?	?	?	?	?	-	dynamic	$g[$i]{re})	$g[$i]{re})		if ($n =~ $g[$i]{re}) { $lin = $i; last }
-plugin/helper/lib/settings.pm:1248	show_value	1	subst	g	-	-	-	-	-	-	linear	-	s/[\x00-\x1f\x7f]/ /g		$p =~ s/[\x00-\x1f\x7f]/ /g;
-plugin/helper/lib/settings.pm:1251	show_value	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(\.[0-9]+)?\z/		if ($t eq 'num') { return "$v" =~ /\A-?[0-9]+(\.[0-9]+)?\z/ ? whole($key, 0 + $v) : 'not a number' }
-plugin/helper/lib/settings.pm:1254	show_value	1	subst	g	-	-	-	-	-	-	linear	-	s/[\x00-\x1f\x7f]/ /g		$s =~ s/[\x00-\x1f\x7f]/ /g;
-plugin/helper/lib/settings.pm:1396	view	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(\.[0-9]+)?\z/		elsif ($type eq 'num') { $default = 0 + $default if defined $default && "$default" =~ /\A-?[0-9]+(\.[0-9]+)?\z/; $v = whole($key, 0 + $v) if defined $v }
-plugin/helper/lib/settings.pm:1445	flags_from	1	tr	-	-	-	-	-	-	-	tr	-	- -> _		if (!$key) { (my $u = $k) =~ tr/-/_/; $key = $u if exists $TYPE{$u} }
+plugin/helper/lib/settings.pm:347	_win_profile	1	match	-	-	\s	-	-	-	-	linear	-	/(?:\A|,)(S-1(?:-[0-9]+)+)\s*\z/		my ($sid) = ($comment // '') =~ /(?:\A|,)(S-1(?:-[0-9]+)+)\s*\z/ or return undef;
+plugin/helper/lib/settings.pm:350	_win_profile	1	subst	s	-	-	-	-	-	-	linear	-	s/\0.*//s		$v =~ s/\0.*//s;
+plugin/helper/lib/settings.pm:351	_win_profile	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	m{\A[A-Za-z]:[/\\]} ; /%[^%]+%/		return undef if $v !~ m{\A[A-Za-z]:[/\\]} || $v =~ /%[^%]+%/;
+plugin/helper/lib/settings.pm:459	load_source	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		$root = ctx::root() unless defined $root && $root =~ m{\A/};
+plugin/helper/lib/settings.pm:467	load_source	1	match	-	-	-	-	-	-	-	linear	\Q$b	/\A\Q$b\E(?:~g[0-9]+)?\z/		elsif (@s >= 4 && $s[-4] eq 'plugins' && $s[-3] eq 'synced' && $s[-1] =~ /\A\Q$b\E(?:~g[0-9]+)?\z/) { $r = { kind => 'synced', mkt => 'synced' } }
+plugin/helper/lib/settings.pm:470	load_source	1	subst	-	-	-	-	-	-	-	fancy:lookbehind	-	s{(?<=.)/+\z}}		$pd =~ s{(?<=.)/+\z}{};
+plugin/helper/lib/settings.pm:471	load_source	1	match	-	-	-	-	-	-	-	linear	-	m{/data/([^/]+)\z}		my ($dn) = $pd =~ m{/data/([^/]+)\z};
+plugin/helper/lib/settings.pm:473	load_source	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		my $m = !$inl && defined $root && $root =~ m{\A/} ? _marketplace_of($root, $cfg) : undef;
+plugin/helper/lib/settings.pm:489	_marketplace_of	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless $cfg =~ m{\A/};
+plugin/helper/lib/settings.pm:498	_marketplace_of	1	match	-	-	-	-	-	-	-	linear	-	m{[/\x00-\x1f]}		next unless ref $e eq 'HASH' && $name ne '' && $name !~ m{[/\x00-\x1f]};
+plugin/helper/lib/settings.pm:510	_marketplace_of	1	subst	-	-	-	-	-	-	-	linear	-	s{/+\z}}		$lr =~ s{/+\z}{};
+plugin/helper/lib/settings.pm:517	_marketplace_of	1	match	-	-	\s	-	-	-	-	fancy:lookbehind	\Q$b,\Q$name	/(?<!\\)"\Q$b\E\@\Q$name\E"\s*:\s*\[\s*\{/		push @hit, $name if $inst =~ /(?<!\\)"\Q$b\E\@\Q$name\E"\s*:\s*\[\s*\{/;
+plugin/helper/lib/settings.pm:527	_install_of_data	1	match	-	-	-	-	-	-	-	linear	-	m{\A/}		return undef unless $cfg =~ m{\A/};
+plugin/helper/lib/settings.pm:531	_install_of_data	1	match	g	-	\s	-	-	-	-	fancy:lookbehind	\Q$b	/(?<!\\)"\Q$b\E\@([^"\\\x00-\x1f]+)"\s*:\s*\[\s*\{/g		while ($inst =~ /(?<!\\)"\Q$b\E\@([^"\\\x00-\x1f]+)"\s*:\s*\[\s*\{/g) {
+plugin/helper/lib/settings.pm:534	_install_of_data	1	subst	g	-	-	-	-	-	-	linear	-	s/[^A-Za-z0-9_-]/-/g		(my $id = "$b\@$m") =~ s/[^A-Za-z0-9_-]/-/g;
+plugin/helper/lib/settings.pm:743	resolve	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:run|skip-spend|skip)\z/		if ($x !~ /\A(?:run|skip-spend|skip)\z/) { push @notes, 'idle_handoff_near_limit: not run, skip-spend or skip, run used'; $x = 'run' }
+plugin/helper/lib/settings.pm:751	resolve	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:handoff|native|native-plus)\z/		if ($x !~ /\A(?:handoff|native|native-plus)\z/) { push @notes, 'summary_form: not handoff, native or native-plus, handoff used'; $x = 'handoff' }
+plugin/helper/lib/settings.pm:759	resolve	1	match	-	-	-	-	-	-	-	linear	-	/\A(?:off|shadow|on)\z/		if ($x !~ /\A(?:off|shadow|on)\z/) { push @notes, 'restart_on_update: not off, shadow or on, off used'; $x = 'off' }
+plugin/helper/lib/settings.pm:813	_decimal	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s+//		$t =~ s/\A\s+//;
+plugin/helper/lib/settings.pm:814	_decimal	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$t =~ s/\s+\z//;
+plugin/helper/lib/settings.pm:816	_decimal	1	match	-	-	-	-	-	-	-	linear	-	/\A0([xXoObB])([0-9a-fA-F]+)\z/		if ($t =~ /\A0([xXoObB])([0-9a-fA-F]+)\z/) {
+plugin/helper/lib/settings.pm:818	_decimal	2	match ; match	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	/[^0-7]/ ; /[^01]/		return undef if ($p eq 'o' && $d =~ /[^0-7]/) || ($p eq 'b' && $d =~ /[^01]/);
+plugin/helper/lib/settings.pm:822	_decimal	1	match	-	-	-	-	-	-	-	linear	-	/\A[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?\z/		return undef unless $t =~ /\A[-+]?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?\z/;
+plugin/helper/lib/settings.pm:846	-	1	qr	-	-	-	-	-	-	-	linear	-	qr/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/		our $TICKET_ID = qr/\A[A-Za-z0-9][A-Za-z0-9._-]{0,63}\z/;
+plugin/helper/lib/settings.pm:851	ticket_re	1	qr	-	-	-	-	-	-	-	dynamic	$TICKET_DEFAULT	qr/$TICKET_DEFAULT/		return { re => qr/$TICKET_DEFAULT/, custom => 0, invalid => 0 } if _unset($p) || ref $p || $p eq $TICKET_DEFAULT;
+plugin/helper/lib/settings.pm:853	ticket_re	1	qr	-	-	-	-	-	-	-	dynamic	$TICKET_DEFAULT	qr/$TICKET_DEFAULT/		return $re ? { re => $re, custom => 1, invalid => 0 } : { re => qr/$TICKET_DEFAULT/, custom => 0, invalid => 1 };
+plugin/helper/lib/settings.pm:859	ticket	1	qr	-	-	-	-	-	-	-	dynamic	$TICKET_DEFAULT	qr/$TICKET_DEFAULT/		my $tr = $default_only ? { re => qr/$TICKET_DEFAULT/, custom => 0 } : ticket_re($r);
+plugin/helper/lib/settings.pm:866	ticket	1	dyn =~	-	?	?	?	?	?	-	dynamic	$tr->{re}	$tr->{re}		return undef unless $s =~ $tr->{re};
+plugin/helper/lib/settings.pm:871	ticket	1	dyn =~	-	?	?	?	?	?	-	dynamic	$TICKET_ID	$TICKET_ID		return $id =~ $TICKET_ID ? $id : undef;
+plugin/helper/lib/settings.pm:892	secret_extra	1	match	s	-	-	-	-	-	-	linear	-	/\A(HARD|WARN|NAME):(.+)\z/s		my ($kind, $body) = $e[$i] =~ /\A(HARD|WARN|NAME):(.+)\z/s;
+plugin/helper/lib/settings.pm:895	secret_extra	1	subst	gi	-	-	-	-	/i	-	linear	-	s/\\x3b/;/gi		(my $g = $body) =~ s/\\x3b/;/gi;
+plugin/helper/lib/settings.pm:896	secret_extra	1	match	-	-	-	-	-	-	-	linear	-	m{/}		if ($g =~ m{/} || length($g) > 200) { push @invalid, $n; next }
+plugin/helper/lib/settings.pm:921	glob_linear	1	match	g	-	-	-	-	-	-	linear	-	/(\*+)/g		my @st = $g =~ /(\*+)/g;
+plugin/helper/lib/settings.pm:928	glob_re	2	qr ; qr	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	- ; -	linear ; linear	- ; -	qr/(\*\*|\*|\?)/ ; qr/(\*|\?)/		my @tok = grep { $_ ne '' } split($dbl ? qr/(\*\*|\*|\?)/ : qr/(\*|\?)/, $g);
+plugin/helper/lib/settings.pm:951	glob_re	1	qr	s	-	-	-	-	-	-	dynamic	$rx	qr/$rx/s		return qr/$rx/s;
+plugin/helper/lib/settings.pm:968	trim	1	subst	-	-	\s	-	-	-	-	linear	-	s/\A\s+//		$s =~ s/\A\s+//;
+plugin/helper/lib/settings.pm:969	trim	1	subst	-	-	\s	-	-	-	-	linear	-	s/\s+\z//		$s =~ s/\s+\z//;
+plugin/helper/lib/settings.pm:1018	relaunch	1	match	-	$	-	-	-	-	-	linear	-	/^(on|shadow|off)$/		if ($auto !~ /^(on|shadow|off)$/) { push @invalid, { key => 'relaunch_auto', value => $v->{relaunch_auto} }; $auto = 'off' }
+plugin/helper/lib/settings.pm:1023	relaunch	1	match	-	-	-	-	-	-	-	linear	-	/^\^/		my $re = ($i < $ALLOW_MAX && $p =~ /^\^/) ? pattern_ok($p, $ALLOW_LEN) : undef;
+plugin/helper/lib/settings.pm:1064	-	1	qr	-	-	\s	-	\w	-	-	linear	-	qr/\\[pP]\s*\{[^}]*?[=:]\s*[^\w\s}]/		our $WILDCARD_RE = qr/\\[pP]\s*\{[^}]*?[=:]\s*[^\w\s}]/;
+plugin/helper/lib/settings.pm:1065	wildcard_prop	1	dyn =~	-	?	?	?	?	?	-	dynamic	$WILDCARD_RE)	$WILDCARD_RE)		sub wildcard_prop { my ($p) = @_; return (defined $p && !ref $p && $p =~ $WILDCARD_RE) ? 1 : 0 }
+plugin/helper/lib/settings.pm:1069	pattern_ok	1	match	-	-	-	-	-	-	-	linear	-	/\(\?\??\{|\(\*/		return undef if $p =~ /\(\?\??\{|\(\*/ || wildcard_prop($p);
+plugin/helper/lib/settings.pm:1070	pattern_ok	1	qr	-	-	-	-	-	-	-	dynamic	$p	qr/$p/		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
+plugin/helper/lib/settings.pm:1084	prod	1	qr	-	-	-	-	-	-	-	dynamic	$c->{re}	qr/$c->{re}/		my $re = eval { qr/$c->{re}/ } or next;
+plugin/helper/lib/settings.pm:1105	prod_class	1	match	-	-	-	-	-	-	-	linear	-	/\Auser-/		my $user = sub { $_[0]{user} || ($_[0]{id} // '') =~ /\Auser-/ };
+plugin/helper/lib/settings.pm:1110	prod_class	1	dyn =~	-	?	?	?	?	?	-	dynamic	$re	$re		if (grep { $_ =~ $re } @t) { $ship = $i; last }
+plugin/helper/lib/settings.pm:1144	protected	1	subst	-	-	-	-	-	-	-	linear	-	s{\Arefs/heads/}}		(my $g = lc $e[$i]) =~ s{\Arefs/heads/}{};
+plugin/helper/lib/settings.pm:1151	protected	1	qr	s	-	-	-	-	-	-	dynamic	$rx	qr/\A$rx\z/s		push @globs, { id => 'user-branch-' . ($i + 1), re => qr/\A$rx\z/s, at => $i + 1, linear => 0 };
+plugin/helper/lib/settings.pm:1159	_branch_glob_ok	3	match ; match ; match	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	- ; - ; -	linear ; linear ; linear	- ; - ; -	m{\A[!/-]} ; m{(?:/|\.|\.lock)\z} ; m{\.\.|//|\@\{}		return 0 if $g =~ m{\A[!/-]} || $g =~ m{(?:/|\.|\.lock)\z} || $g =~ m{\.\.|//|\@\{};
+plugin/helper/lib/settings.pm:1160	_branch_glob_ok	1	match	-	-	-	-	-	-	-	linear	-	m{[\x00-\x20\x7f~^:\[\]\\(){}|\$]}		return 0 if $g =~ m{[\x00-\x20\x7f~^:\[\]\\(){}|\$]};
+plugin/helper/lib/settings.pm:1175	protected_user	1	dyn =~	-	?	?	?	?	?	-	dynamic	$g[$i]{re})	$g[$i]{re})		if ($n =~ $g[$i]{re}) { $lin = $i; last }
+plugin/helper/lib/settings.pm:1276	show_value	1	subst	g	-	-	-	-	-	-	linear	-	s/[\x00-\x1f\x7f]/ /g		$p =~ s/[\x00-\x1f\x7f]/ /g;
+plugin/helper/lib/settings.pm:1279	show_value	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(\.[0-9]+)?\z/		if ($t eq 'num') { return "$v" =~ /\A-?[0-9]+(\.[0-9]+)?\z/ ? whole($key, 0 + $v) : 'not a number' }
+plugin/helper/lib/settings.pm:1282	show_value	1	subst	g	-	-	-	-	-	-	linear	-	s/[\x00-\x1f\x7f]/ /g		$s =~ s/[\x00-\x1f\x7f]/ /g;
+plugin/helper/lib/settings.pm:1424	view	1	match	-	-	-	-	-	-	-	linear	-	/\A-?[0-9]+(\.[0-9]+)?\z/		elsif ($type eq 'num') { $default = 0 + $default if defined $default && "$default" =~ /\A-?[0-9]+(\.[0-9]+)?\z/; $v = whole($key, 0 + $v) if defined $v }
+plugin/helper/lib/settings.pm:1473	flags_from	1	tr	-	-	-	-	-	-	-	tr	-	- -> _		if (!$key) { (my $u = $k) =~ tr/-/_/; $key = $u if exists $TYPE{$u} }
 plugin/helper/lib/settings_reset.pm:33	notes	1	subst	-	-	-	-	-	-	-	linear	-	s/ \(looser than now\)\z//		$e =~ s/ \(looser than now\)\z//;
 plugin/helper/lib/settings_write.pm:56	_ws	1	match	gc	-	-	\G,pos(),/gc	-	-	-	fancy:\G	-	/\G[ \t\r\n]*/gc		sub _ws { my ($t, $p) = @_; pos($$t) = $p; $$t =~ /\G[ \t\r\n]*/gc; return pos($$t) }
 plugin/helper/lib/settings_write.pm:63	_skip	1	match	gcs	-	-	\G,pos(),/gc	-	-	-	fancy:\G	-	/\G"(?:[^"\\]|\\.)*"/gcs		if ($c eq '"') { pos($$t) = $p; $$t =~ /\G"(?:[^"\\]|\\.)*"/gcs or die "scan: string at $p\n"; return pos($$t) }

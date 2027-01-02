@@ -111,7 +111,7 @@ plugin/helper/lib/rulingspages.pm:1134	deadline	code	$SIG{ALRM}	W-PROC-4		local 
 plugin/helper/lib/rulingspages.pm:2296	cli	string,regex	-	-		die "usage: --source compact|resume|fork|startup|clear\n" unless $src =~ /\A(?:compact|resume|fork|startup|clear)\z/;
 plugin/helper/lib/sessions.pm:146	write_lineage	string	-	-		return undef unless $source eq 'fork';
 plugin/helper/lib/sessions.pm:191	fork_unknown	string	-	-		return ref $lin eq 'HASH' && ($lin->{lineage_reason} // '') eq 'fork' ? 1 : 0;
-plugin/helper/lib/settings.pm:1042	pattern_ok	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
+plugin/helper/lib/settings.pm:1070	pattern_ok	code	$SIG{__WARN__}	perl hook		my $re = eval { local $SIG{__WARN__} = sub { }; qr/$p/ };
 plugin/helper/lib/skills/approvals.pm:190	-	regex	-	-		our $PROD_WRITE_WORDS = qr/\b(?:fix|change|edit|set|add|remove|enable|disable|rotate|trigger|kill|stop|start|roll[ -]?back|promote|purge|flush|clear|backfill|import|load|sync|send|run|execute|migrat\w*|release|upgrade|downgrade|install|uni…
 plugin/helper/lib/skills/approvals.pm:748	classes	regex	-	-		|| $act =~ /\b(?:forc(?:e|ed|ing|ibly)|remov(?:e|es|ing)|prun(?:e|ing)|overwrit(?:e|es|ing)|clean|discard|eras(?:e|ing)|kill|purg(?:e|ing)|destroy|reset|revert|get(?:ting)? rid)\b/i);
 plugin/helper/lib/skills/approvals.pm:758	-	regex	-	-		my $WIDER = qr/\b(?:forc\w+|delet\w+|remov\w+|prun\w+|overwrit\w+|discard\w*|eras\w+|wip(?:e|es|ing)|purg\w+|destroy\w*|reset\w*|revert\w*|rewrit\w+|rebas\w+|squash\w*|amend\w*|drop\w*|kill\w*|clean(?:s|ing)? up|deploy\w*|roll(?:s|ing|ed)?…

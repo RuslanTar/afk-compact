@@ -14,9 +14,9 @@
 #   code, decision  as in regex.tsv
 # Cells: `-` is an empty derived cell; inside a cell a newline shows as ↵, a tab as ⇥, a CR as ␍.
 # Scans (run from the repo root; each prints the number of rows it finds):
-#   S1 path joins with /: 929
+#   S1 path joins with /: 931
 #     rg --no-config -N -I -g '*.pm' -g '*.pl' -e '[\x22\x27][^\x22\x27]*%-?\d*[sd]/[^\x22\x27]*[\x22\x27]|[\x22\x27][^\x22\x27]*/%-?\d*[sd][^\x22\x27]*[\x22\x27]|\x22[^\x22]*[$@][^\x22]*/[^\x22]*\x22|\x22[^\x22]*/[^\x22]*[$@][^\x22]*\x22|\.\s*[\x22\x27]/|[\x22\x27]/[\x22\x27]\s*\.|\bjoin\s*\(?\s*[\x22\x27]/[\x22\x27]|\bqq\s*\{[^{}]*[$@][^{}]*/[^{}]*\}|\bqq\s*\{[^{}]*/[^{}]*[$@][^{}]*\}|\bqq\s*\([^()]*[$@][^()]*/[^()]*\)|\bqq\s*\([^()]*/[^()]*[$@][^()]*\)|\bqq\s*\[[^\[\]]*[$@][^\[\]]*/[^\[\]]*\]|\bqq\s*\[[^\[\]]*/[^\[\]]*[$@][^\[\]]*\]|\bqq\s*<[^<>]*[$@][^<>]*/[^<>]*>|\bqq\s*<[^<>]*/[^<>]*[$@][^<>]*>|\bqq\s*\|[^|]*[$@][^|]*/[^|]*\||\bqq\s*\|[^|]*/[^|]*[$@][^|]*\||\bqq\s*![^!]*[$@][^!]*/[^!]*!|\bqq\s*![^!]*/[^!]*[$@][^!]*!|\bsprintf\s*\(\s*[\x22\x27][^\x22\x27]*%s/|\bcat(?:file|dir)\b|File::Spec|\bchr\s*\(\s*(?:47|0x2[fF]|057)\s*\)|\bsprintf\s*\([^;]*,\s*[\x22\x27]/[\x22\x27]' plugin/helper | rg --no-config -v -e '^\s*#' | wc -l
-# Rows: 929
+# Rows: 931
 site	sub	in	form	user_data	decision	code
 plugin/helper/cmd/hook.pl:297	_open_mod	string,code	interp,concat	-		my $dir = "$w/" . rc::sid() . '/events';
 plugin/helper/cmd/hook.pl:299	_open_mod	string	interp	-		my @own = map { "$dir/$_" } grep { /\A([0-9]+)-[0-9a-f]+\.json\z/ && $1 >= $from } util::list_dir($dir);
@@ -483,22 +483,24 @@ plugin/helper/lib/sessions.pm:561	_live	string	interp	-		if ($pf->[1] =~ /^(\d+-
 plugin/helper/lib/sessions.pm:567	_live	string	interp	-		next if $ended{"$1/$2"} || $seen{$f}++;
 plugin/helper/lib/sessions.pm:568	_live	string	interp	-		my $raw = util::read_file("$fd/$f") // next;
 plugin/helper/lib/settings.pm:305	config_dir	code	concat	-		sub config_dir { return $ENV{CLAUDE_CONFIG_DIR} && $ENV{CLAUDE_CONFIG_DIR} ne '' ? util::expand_tilde($ENV{CLAUDE_CONFIG_DIR}) : util::home() . '/.claude' }
-plugin/helper/lib/settings.pm:328	consent_dir	code,string	concat,interp	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
-plugin/helper/lib/settings.pm:330	consent_dir	string	interp	-		return defined $h ? "$h/.claude" : undef;
-plugin/helper/lib/settings.pm:355	config_dir_foreign	string	interp	-		return same_settings_file("$cd/settings.json", "$home/settings.json") ? 0 : 1;
-plugin/helper/lib/settings.pm:383	former_name_keys	code	concat	-		my $raw = util::read_file(config_dir() . '/settings.json');
-plugin/helper/lib/settings.pm:447	load_source	string	interp	-		my $p = util::clean_path("$cfg/plugins");
-plugin/helper/lib/settings.pm:450	load_source	string	interp	-		: !$inl && defined $c && index("$c/", "$p/") == 0 ? { kind => 'config', mkt => 'inline' }
-plugin/helper/lib/settings.pm:462	_marketplace_of	string	interp	-		my $raw = util::read_file("$cfg/plugins/known_marketplaces.json", 4 << 20) // return undef;
-plugin/helper/lib/settings.pm:483	_marketplace_of	string	interp	-		if ($lr ne '' && index("$real/", "$lr/") == 0) { $in = 1; last }
-plugin/helper/lib/settings.pm:488	_marketplace_of	string	interp	-		$inst //= util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // '';
-plugin/helper/lib/settings.pm:500	_install_of_data	string	interp	-		my $inst = util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // return undef;
-plugin/helper/lib/settings.pm:536	options_source	code	concat	-		my $file = config_dir() . '/settings.json';
-plugin/helper/lib/settings.pm:565	config_key_info	code	concat	-		my $file = config_dir() . '/settings.json';
-plugin/helper/lib/settings.pm:612	resolve	string	interp	-		push @notes, ($ENV{CLAUDE_CONFIG_DIR} // '') ne '' ? "$key: CLAUDE_CONFIG_DIR is not ~/.claude, safe value used"
-plugin/helper/lib/settings.pm:705	resolve	string	interp	-		push @notes, "$key: not true, false or a yes/no word, " . switch_form($key, $IDLE_INVALID) . ' used';
-plugin/helper/lib/settings.pm:1191	export_view	code	concat	-		: ($home ne '' && $home ne '/' && index(util::clean_path($p) . '/', util::to_bytes($home) . '/') == 0) ? 'custom-in-home'
-plugin/helper/lib/settings.pm:1416	view	code	concat	-		config_file => config_dir() . '/settings.json', config_key => $ci->{key}, config_key_state => $state,
+plugin/helper/lib/settings.pm:346	_win_profile	string	interp	-		my $comment = $proc eq '/proc' ? (getpwuid($<))[6] : util::read_file("$proc/self/gecos");
+plugin/helper/lib/settings.pm:348	_win_profile	string	interp	-		my $v = util::read_file("$proc/registry/HKEY_LOCAL_MACHINE/SOFTWARE/Microsoft/Windows NT/CurrentVersion/ProfileList/$sid/ProfileImagePath");
+plugin/helper/lib/settings.pm:356	consent_dir	code,string	concat,interp	-		return util::home() . '/.claude' if util::test_mode() && defined $r && -f "$r/$TEST_CONSENT_MARK";
+plugin/helper/lib/settings.pm:358	consent_dir	string	interp	-		return defined $h ? "$h/.claude" : undef;
+plugin/helper/lib/settings.pm:383	config_dir_foreign	string	interp	-		return same_settings_file("$cd/settings.json", "$home/settings.json") ? 0 : 1;
+plugin/helper/lib/settings.pm:411	former_name_keys	code	concat	-		my $raw = util::read_file(config_dir() . '/settings.json');
+plugin/helper/lib/settings.pm:475	load_source	string	interp	-		my $p = util::clean_path("$cfg/plugins");
+plugin/helper/lib/settings.pm:478	load_source	string	interp	-		: !$inl && defined $c && index("$c/", "$p/") == 0 ? { kind => 'config', mkt => 'inline' }
+plugin/helper/lib/settings.pm:490	_marketplace_of	string	interp	-		my $raw = util::read_file("$cfg/plugins/known_marketplaces.json", 4 << 20) // return undef;
+plugin/helper/lib/settings.pm:511	_marketplace_of	string	interp	-		if ($lr ne '' && index("$real/", "$lr/") == 0) { $in = 1; last }
+plugin/helper/lib/settings.pm:516	_marketplace_of	string	interp	-		$inst //= util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // '';
+plugin/helper/lib/settings.pm:528	_install_of_data	string	interp	-		my $inst = util::read_file("$cfg/plugins/installed_plugins.json", 16 << 20) // return undef;
+plugin/helper/lib/settings.pm:564	options_source	code	concat	-		my $file = config_dir() . '/settings.json';
+plugin/helper/lib/settings.pm:593	config_key_info	code	concat	-		my $file = config_dir() . '/settings.json';
+plugin/helper/lib/settings.pm:640	resolve	string	interp	-		push @notes, ($ENV{CLAUDE_CONFIG_DIR} // '') ne '' ? "$key: CLAUDE_CONFIG_DIR is not ~/.claude, safe value used"
+plugin/helper/lib/settings.pm:733	resolve	string	interp	-		push @notes, "$key: not true, false or a yes/no word, " . switch_form($key, $IDLE_INVALID) . ' used';
+plugin/helper/lib/settings.pm:1219	export_view	code	concat	-		: ($home ne '' && $home ne '/' && index(util::clean_path($p) . '/', util::to_bytes($home) . '/') == 0) ? 'custom-in-home'
+plugin/helper/lib/settings.pm:1444	view	code	concat	-		config_file => config_dir() . '/settings.json', config_key => $ci->{key}, config_key_state => $state,
 plugin/helper/lib/settings_write.pm:63	_skip	string	interp	-		if ($c eq '"') { pos($$t) = $p; $$t =~ /\G"(?:[^"\\]|\\.)*"/gcs or die "scan: string at $p\n"; return pos($$t) }
 plugin/helper/lib/settings_write.pm:452	plugin_key	code	concat	-		my $cache = Cwd::abs_path(settings::config_dir() . '/plugins/cache');
 plugin/helper/lib/settings_write.pm:473	consent_lines	string	interp	-		my @l = ("  $key: a consent key; the plugin never writes it, whoever runs this. Change it yourself in /config (the row $brand.$key)"
