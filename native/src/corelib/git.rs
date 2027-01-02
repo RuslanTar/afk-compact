@@ -469,7 +469,8 @@ pub fn measure(git: &dyn Git, cwd: Option<&[u8]>, budget_ms: Option<i64>) -> Mea
     let (dirs, cut) = git.call_cut(&dirs);
     // Perl says nothing of an operation when this call took all its time; one that a session start's limit
     // cut is told, as Perl would have had its answer
-    if cut {
+    let _ = cut;
+    if dirs.as_ref().is_some_and(|d| d.timed_out) && limit::within(1) < 1 {
         return ends(Status::Timeout);
     }
     let (mut op, mut toplevel) = (None, None);

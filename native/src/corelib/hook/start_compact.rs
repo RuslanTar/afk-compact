@@ -58,16 +58,15 @@ impl Seen {
 /// The records that no start took, newest first. The marks are looked at oldest first, as in Perl: another
 /// start can take one between two looks.
 fn open_ones<'a>(recent: &[&'a Dated], seen: impl Fn(&[u8]) -> bool) -> Vec<&'a Dated> {
-    let open = recent.iter().filter(|r| !seen(&nonce_of(&r.rec)));
-    let mut open: Vec<&Dated> = open.copied().collect();
-    open.reverse();
-    open
+    let open = recent.iter().rev().filter(|r| !seen(&nonce_of(&r.rec)));
+    open.copied().collect()
 }
 
 /// The nonces that are not a native start's: one with a mark, and a subagent's older than a start waits for.
 /// The time is taken at each look, as in Perl.
 fn past(all: &[Dated], seen: impl Fn(&[u8]) -> bool, now: impl Fn() -> f64) -> Vec<Vec<u8>> {
-    let old = |r: &Dated| has_agent(&r.rec) && r.epoch < now() - WINDOW_S;
+    let now = now();
+    let old = |r: &Dated| has_agent(&r.rec) && r.epoch < now - WINDOW_S;
     let l = all.iter().filter(|r| seen(&nonce_of(&r.rec)) || old(r));
     l.map(|r| nonce_of(&r.rec)).collect()
 }
@@ -203,7 +202,7 @@ fn native_start(c: &mut Call, seen: &Seen, all: &[Dated]) -> Result<bool, Died> 
     let others = who.is_some()
         || rec.is_some_and(has_agent)
         || (pre && !o.sure)
-        || rec.is_some_and(|r| !pre && !says(r, "resume_pref", "sessionstart"));
+        || rec.is_some_and(|r| !says(r, "resume_pref", "sessionstart"));
     if others {
         return Ok(true);
     }

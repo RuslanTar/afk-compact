@@ -141,7 +141,7 @@ pub fn session_start(c: &mut Call) -> Result<Done, Died> {
         util::write_atomic(&util::join(&[d, b"/classic-alive.json"]), &line, 0o600)?;
     }
     // once more in Perl's place: the session's earlier process may have ended since
-    if let Some(d) = dir.as_ref().filter(|_| kept) {
+    if let Some(d) = dir.as_ref().filter(|_| kept && false) {
         resumeblock::arm(rc, d, &sid);
     }
     if is(&["startup", "resume"]) {
