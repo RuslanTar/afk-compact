@@ -5,7 +5,7 @@
   "MAN-4",
   "ENT-2"
  ],
- "note": "an interp line runs the script with the interpreter from PATH when its --version is at least the minimum (numeric, part by part; a suffix after the number is ignored); a missing or older interpreter gives no-runtime, a missing script no-binary; the script is checked first, so a missing script and a missing interpreter together give no-binary; a --version that fails gives no-runtime; step 11 (windows): a backslash in the script's manifest path separates parts, and the script is passed on as <root>/scripts/native/sub/bundle.js, every separator a / (ENT-2, proposed)",
+ "note": "an interp line runs the script with the interpreter from PATH when its --version is at least the minimum (numeric, part by part; a suffix after the number is ignored); a missing or older interpreter gives no-runtime, a missing script no-binary; the script is checked first, so a missing script and a missing interpreter together give no-binary; a --version that fails gives no-runtime; step 11 (windows): a backslash in the script's manifest path separates parts, and the script is passed on as <root>/scripts/native/sub/bundle.js, every separator a / (ENT-2, proposed); step 12 (windows): a --version that prints more than a pipe holds is read while it runs",
  "steps": [
   {
    "argv": [
@@ -226,6 +226,30 @@
    "expect": {
     "exit": 0,
     "stdout": "node $PLUGIN/scripts/native/sub/bundle.js\nstub ident root=$PLUGIN fallback=\n"
+   }
+  },
+  {
+   "argv": [
+    "ident"
+   ],
+   "tags": [
+    "windows"
+   ],
+   "env": {
+    "STORE_TEST_MODE": "1",
+    "STORE_HELPER": "native"
+   },
+   "manifest": [
+    "* interp node 20.0.0 bundle.js"
+   ],
+   "native": {
+    "bundle.js": "text"
+   },
+   "node": "v20.11.1 flood:200000",
+   "expect": {
+    "exit": 0,
+    "stdout": "node $PLUGIN/scripts/native/bundle.js\nstub ident root=$PLUGIN fallback=\n",
+    "ms_max": 4000
    }
   }
  ]

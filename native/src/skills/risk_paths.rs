@@ -352,7 +352,7 @@ mod tests {
             "C:/Windows/win.ini",
             r"C:\\Windows\\win.ini",
             "C:x",
-            "/c/Homes/x",
+            "/c/Users/x",
             "/etc/passwd",
             "../../x",
             r"'..\..\x'",

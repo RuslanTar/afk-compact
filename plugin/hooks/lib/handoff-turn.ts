@@ -638,7 +638,7 @@ export async function endHandoffTurn(d: Deps, sid: string, reason: string, answe
 /** A path with the home folder as `~` (`@handoff_path@`; on Windows case-insensitive, W-MOD-3, dormant). */
 export async function tilde(d: Deps, path: string): Promise<string> {
   const home = (await d.home())?.replace(/\/+$/, '')
-  if (home && home !== '' && underHome(path, home)) return '~' + path.slice(home.length)
+  if (home && home !== '' && underHome(path, home, d.windows)) return '~' + path.slice(home.length)
   return path
 }
 

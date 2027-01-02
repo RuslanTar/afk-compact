@@ -1,6 +1,7 @@
 //! PERL-1, PERL-2: Git Bash's Perl, and no other.
 
-use super::sys::{self, Io, Start};
+use super::end::End;
+use super::sys::{self, Ended, Io, Start};
 use super::words::{Env, Reader};
 use super::{paths, words};
 use std::path::Path;
@@ -14,25 +15,43 @@ pub struct Perl {
     dirs: String,
 }
 
-/// The Perl of the Git folder CLAUDE_CODE_GIT_BASH_PATH names, else of %ProgramFiles%/Git: the first
-/// whose file is there.
+/// The Perl of the Git folder CLAUDE_CODE_GIT_BASH_PATH names, else of %ProgramFiles%/Git, else of the
+/// Git that a folder of PATH shows: the first whose file is there.
 pub fn find(env: &Env) -> Option<Perl> {
     let installed = paths::whole(env.text("ProgramFiles"))
         .map(|p| p.trim_end_matches('/').to_string() + "/Git");
-    let (git, file) = [
-        paths::git_of_bash(env.text("CLAUDE_CODE_GIT_BASH_PATH")),
-        installed,
-    ]
-    .into_iter()
-    .flatten()
-    .map(|git| (git.clone(), git + "/usr/bin/perl.exe"))
-    .find(|(_, file)| Path::new(file).is_file())?;
+    let named = paths::git_of_bash(env.text("CLAUDE_CODE_GIT_BASH_PATH"));
+    let (git, file) = named
+        .into_iter()
+        .chain(installed)
+        .chain(on_path(env))
+        .map(|git| (git.clone(), git + "/usr/bin/perl.exe"))
+        .find(|(_, file)| Path::new(file).is_file())?;
     let own = ["clangarm64", "mingw64"]
         .into_iter()
         .find(|m| Path::new(&format!("{git}/{m}/bin")).is_dir())
         .unwrap_or("mingw64");
     let dirs = format!("{git}/{own}/bin;{git}/usr/bin").replace('/', "\\");
     Some(Perl { file, dirs })
+}
+
+/// The Git folders that PATH shows by their git.exe or sh.exe, in its order. A link (a folder of links that
+/// an installer keeps) is read where it leads. A perl.exe there shows nothing.
+fn on_path(env: &Env) -> impl Iterator<Item = String> {
+    let dirs = env.text("PATH").split(';');
+    dirs.filter_map(|d| paths::whole(d.trim_matches('"')))
+        .flat_map(|d| {
+            let d = d.trim_end_matches('/').to_string();
+            ["git.exe", "sh.exe"].map(|f| format!("{d}/{f}"))
+        })
+        .filter(|f| Path::new(f).is_file())
+        .flat_map(|f| {
+            let real = std::fs::canonicalize(&f).ok();
+            [Some(f.into()), real]
+        })
+        .filter_map(|f: Option<std::path::PathBuf>| {
+            paths::git_of_folder(&f?.parent()?.to_string_lossy())
+        })
 }
 
 impl Perl {
@@ -69,8 +88,8 @@ impl Perl {
         e
     }
 
-    /// Whether it starts and is 5.28 or later.
-    pub fn usable(&self, env: &Env) -> bool {
+    /// Whether it starts and is 5.28 or later, told before `end`.
+    pub fn usable(&self, env: &Env, end: End) -> bool {
         let args = ["-e".to_string(), CHECK.to_string()];
         words::command_line(&self.file, &args, Reader::Msys).is_some_and(|line| {
             let start = Start {
@@ -78,8 +97,9 @@ impl Perl {
                 line,
                 env,
                 io: [Io::Nul; 3],
+                helper: false,
             };
-            sys::start(start).is_ok_and(|kid| kid.ends_within(10_000) == Some(0))
+            sys::start(start).is_ok_and(|kid| kid.answers(end.sooner(10_000)) == Ended::Code(0))
         })
     }
 }
