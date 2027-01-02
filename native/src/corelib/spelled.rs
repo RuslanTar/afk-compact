@@ -9,7 +9,8 @@ use crate::entry::border;
 use crate::jsonc::{PStr, Val};
 use crate::plat::OsKind;
 
-/// The fields of a stage's settings.json that hold a path, beside the folders among its `settings`.
+/// The fields of a stage's settings.json that hold a path, beside the folders among its `settings` and the
+/// `path` of its ledger's base and of the copy begin recorded (0.1.29).
 const STAGE: [&str; 6] = [
     "bucket",
     "cwd",
@@ -18,7 +19,11 @@ const STAGE: [&str; 6] = [
     "previous_handoff",
     "worktree",
 ];
-const STAGE_SETTINGS: [&str; 3] = ["disposable_root", "handoff_root", "log_dir"];
+const STAGE_BELOW: [(&str, &[&str]); 3] = [
+    ("ledger_base", &["path"]),
+    ("ledger_copy", &["path"]),
+    ("settings", &["disposable_root", "handoff_root", "log_dir"]),
+];
 
 /// Those of a row of a stage's evidence.jsonl.
 pub const EVIDENCE: [&str; 3] = ["copy", "origin", "src"];
@@ -77,10 +82,12 @@ fn turn_for(v: &mut Val, keys: &[&str], to: To, os: OsKind) {
 
 fn turn_stage_for(v: &mut Val, to: To, os: OsKind) {
     turn_for(v, &STAGE, to, os);
-    if let Val::Map(kv) | Val::Obj(kv) = v
-        && let Some((_, set)) = kv.iter_mut().find(|(k, _)| util::is(k, "settings"))
-    {
-        turn_for(set, &STAGE_SETTINGS, to, os);
+    if let Val::Map(kv) | Val::Obj(kv) = v {
+        for (k, v) in kv {
+            if let Some((_, keys)) = STAGE_BELOW.iter().find(|(w, _)| util::is(k, w)) {
+                turn_for(v, keys, to, os);
+            }
+        }
     }
 }
 
@@ -91,8 +98,8 @@ mod tests {
 
     #[test]
     fn a_stage_is_kept_as_git_bash_spells_it_and_read_as_windows_does() {
-        let ours = r#"{"bucket":"C:/s/r/b","bucket_rel":"r/b","cwd":"D:/w \u00e9","gsd_state":"D:/w/.planning/STATE.md","own_previous_handoff":null,"previous_handoff":"C:/s/r/b/a.md","settings":{"disposable_root":"C:/d","handoff_root":"C:/s","log_dir":"C:/l","queue_cmd":"C:/q x"},"slug":"C:/x","worktree":"D:/w"}"#;
-        let perls = r#"{"bucket":"/c/s/r/b","bucket_rel":"r/b","cwd":"/d/w \u00e9","gsd_state":"/d/w/.planning/STATE.md","own_previous_handoff":null,"previous_handoff":"/c/s/r/b/a.md","settings":{"disposable_root":"/c/d","handoff_root":"/c/s","log_dir":"/c/l","queue_cmd":"C:/q x"},"slug":"C:/x","worktree":"/d/w"}"#;
+        let ours = r#"{"bucket":"C:/s/r/b","bucket_rel":"r/b","cwd":"D:/w \u00e9","gsd_state":"D:/w/.planning/STATE.md","ledger_base":{"ids":["U-1"],"path":"C:/s/r/b/a.md"},"ledger_copy":null,"own_previous_handoff":null,"previous_handoff":"C:/s/r/b/a.md","settings":{"disposable_root":"C:/d","handoff_root":"C:/s","log_dir":"C:/l","queue_cmd":"C:/q x"},"slug":"C:/x","worktree":"D:/w"}"#;
+        let perls = r#"{"bucket":"/c/s/r/b","bucket_rel":"r/b","cwd":"/d/w \u00e9","gsd_state":"/d/w/.planning/STATE.md","ledger_base":{"ids":["U-1"],"path":"/c/s/r/b/a.md"},"ledger_copy":null,"own_previous_handoff":null,"previous_handoff":"/c/s/r/b/a.md","settings":{"disposable_root":"/c/d","handoff_root":"/c/s","log_dir":"/c/l","queue_cmd":"C:/q x"},"slug":"C:/x","worktree":"/d/w"}"#;
         for (os, text, to, want) in [
             (OsKind::Windows, ours, To::Record, perls),
             (OsKind::Windows, perls, To::Record, perls),
