@@ -630,7 +630,7 @@ Rules of --check:
             shared C:\Users\Public is allowed), also in the dash spelling of a folder name
             (-Users-<name>, C--Users-<name>, -home-<name>; a placeholder in <> is allowed).
 """
-import ast, base64, binascii, bisect, hashlib, importlib.util, io, json, os, platform, re, shlex, shutil, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, zipfile, zlib
+import ast, base64, binascii, bisect, hashlib, importlib.util, io, json, os, platform, re, shlex, shutil, signal, subprocess, sys, tarfile, tempfile, threading, time, unicodedata, zipfile, zlib
 
 sys.dont_write_bytecode = True
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -6428,4 +6428,5 @@ def main(argv, root=REPO, out=None):
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))    # so that each `finally` takes its temp folder away
     sys.exit(main(sys.argv[1:]))

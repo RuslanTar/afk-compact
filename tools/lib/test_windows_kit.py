@@ -4,7 +4,7 @@ line; the masker replaces the PC user's private values in every spelling and enc
 runner gives each step its status, ends a timed-out step's process tree and zips masked logs;
 --build refuses paths Windows cannot hold; --import refuses members outside logs/<run id>/.
 The build and run tests need git and a HEAD that holds tests/windows/kit (skipped otherwise)."""
-import ast, base64, contextlib, importlib.machinery, importlib.util, inspect, io, json, ntpath, os, re, shutil, signal, stat, subprocess, sys, tempfile, textwrap, time, unittest, zipfile
+import ast, atexit, base64, contextlib, importlib.machinery, importlib.util, inspect, io, json, ntpath, os, re, shutil, signal, stat, subprocess, sys, tempfile, textwrap, time, unittest, zipfile
 from unittest import mock
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -23,6 +23,56 @@ WK = load(TOOL, "windows_kit")
 RK = load(RUNKIT, "winkit_runkit_test")
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
 import isolate as ISO  # noqa: E402  every runkit.py process here runs with a fake home
+
+
+BASE = "winkit-tests-"    # one folder a test process, named by its pid: every test's own folder lies in it
+
+
+def drop_dead_bases(top):
+    """Removes the base folders in top whose test process is gone (one that was killed outright)."""
+    for n in os.listdir(top):
+        m = re.match(re.escape(BASE) + r"(\d+)-", n)
+        if not m or os.path.islink(os.path.join(top, n)):
+            continue
+        try:
+            os.kill(int(m.group(1)), 0)
+        except ProcessLookupError:
+            shutil.rmtree(os.path.join(top, n), ignore_errors=True)
+        except OSError:
+            pass
+
+
+def setUpModule():
+    """A built kit is some 300 MB, and unittest runs no tearDown after TERM or Ctrl-C: so all of it goes at exit."""
+    if os.name == "nt":
+        return
+    drop_dead_bases(tempfile.gettempdir())
+    base = tempfile.mkdtemp(prefix="{}{}-".format(BASE, os.getpid()))
+    atexit.register(shutil.rmtree, base, ignore_errors=True)
+    tempfile.tempdir = base
+    if signal.getsignal(signal.SIGTERM) == signal.SIG_DFL:
+        signal.signal(signal.SIGTERM, lambda *_: signal.raise_signal(signal.SIGINT))
+
+
+class Leftovers(unittest.TestCase):
+    """A test run that is ended leaves no folder behind."""
+
+    def test_ended_and_killed(self):
+        top = tempfile.mkdtemp(prefix="winkit-left-")
+        self.addCleanup(shutil.rmtree, top, ignore_errors=True)
+        code = ("import sys, tempfile, time, unittest; sys.path.insert(0, {!r}); import test_windows_kit as T\n"
+                "def t(self):\n    tempfile.mkdtemp(); print('made', flush=True); time.sleep(60)\n"
+                "T.Hold = type('Hold', (unittest.TestCase,), {{'test_hold': t, '__module__': 'test_windows_kit'}})\n"
+                "unittest.main(module=T, argv=['x', 'Hold'])\n").format(os.path.join(REPO, "tools", "lib"))
+        for sig, left in ((signal.SIGTERM, 0), (signal.SIGKILL, 1), (signal.SIGINT, 0)):    # the last run drops the killed one's
+            p = subprocess.Popen([sys.executable, "-B", "-c", code], env=dict(os.environ, TMPDIR=top), stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, start_new_session=True)
+            self.assertEqual(p.stdout.readline(), b"made\n")
+            self.assertTrue(os.listdir(top))
+            p.send_signal(sig)
+            p.wait(timeout=60)
+            p.stdout.close()
+            self.assertEqual(len(os.listdir(top)), left, sig)
 
 
 def head_has_kit():
