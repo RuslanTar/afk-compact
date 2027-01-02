@@ -372,6 +372,34 @@
    "needs": [
     "posix-paths"
    ]
+  },
+  {
+   "name": "a real Git Bash, no stand-in, perl started by a native program as Claude Code starts a hook: HOME names a foreign folder, safe values",
+   "needs": [
+    "msys-perl"
+   ],
+   "env": {
+    "STORE_TEST_CYGDRIVE": null,
+    "STORE_TEST_PROC_ROOT": null
+   },
+   "exec": [
+    "/bin/sh",
+    "-c",
+    "exec \"$(cygpath -S)/cmd.exe\" //d //c perl \"$PLUGIN/helper/main.pl\" settings show --json"
+   ],
+   "expect": {
+    "exit": 0,
+    "json": {
+     "config_dir_foreign": true,
+     "write_refused": "home-foreign",
+     "settings.relaunch_auto.value": "off",
+     "settings.relaunch_auto.source": "safe",
+     "settings.restart_on_update.value": "off",
+     "settings.restart_on_update.source": "safe",
+     "settings.watcher.value": "false",
+     "settings.watcher.source": "settings"
+    }
+   }
   }
  ]
 }
