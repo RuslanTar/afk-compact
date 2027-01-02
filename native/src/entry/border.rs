@@ -102,7 +102,7 @@ pub fn to_windows(args: &[Vec<u8>]) -> Vec<Option<Vec<u8>>> {
 }
 
 /// `C:\x`, `C:/x` and `\\?\C:\x` as `/c/x`; a share's path with its `/`.
-fn posix(p: &[u8]) -> Option<Vec<u8>> {
+pub fn posix(p: &[u8]) -> Option<Vec<u8>> {
     let w = output_form(p, OsKind::Windows);
     if w.len() > 2 && w[0].is_ascii_alphabetic() && w[1] == b':' && w[2] == b'/' {
         return Some([b"/", w[..1].to_ascii_lowercase().as_slice(), &w[2..]].concat());

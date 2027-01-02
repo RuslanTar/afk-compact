@@ -541,6 +541,12 @@ one, but for heal-check's:
   helpers would keep two state trees. Git Bash rewrites `/c/state` to `C:/state` for a Windows program, so the
   launcher has to hand the value on untouched. A folder of Git Bash's own (`/tmp/x`, `/state`) has no Windows
   name here and reads as unset, where Perl takes it.
+- On Windows the records that both helpers read hold their paths as Git Bash spells them (`/c/x`), whoever wrote
+  them: a stage's settings.json and evidence.jsonl, the two paths of a MANIFEST.tsv row, a session's pin and a
+  process record's `worktree` (`corelib::spelled`). So one helper can publish what the other began. This helper
+  turns them back as it reads, and prints `C:/x`. Two places keep the spelling of the helper that wrote them,
+  and only this helper reads both: the stage and the handoff that a handoff turn is bound to (Perl only opens
+  them), and a handoff's own frontmatter, which people and models read.
 - `migrate`: large files are compared where Perl has no program for their sums and says `differs`; a copy
   gets its times before its mode.
 

@@ -3,7 +3,7 @@
 //!
 //! `roots` are the handoff roots to read, the effective one first (`RunCtx::read_roots`).
 
-use super::{sessions, util};
+use super::{sessions, spelled, util};
 use crate::args::SidForm;
 use crate::jsonc::{self, PStr, Val};
 use crate::plat::fs;
@@ -111,13 +111,15 @@ pub fn records(roots: &[&[u8]], only: Option<&[u8]>) -> Vec<Record> {
             let path = util::join(&[&dir, b"/", &name]);
             let raw = fs::read_file_skills(&path, Some(65536));
             let data = raw.and_then(|r| jsonc::decode(&r).ok());
+            let mut data = data.filter(util::is_hash).unwrap_or(Val::Map(Vec::new()));
+            spelled::turn(&mut data, &spelled::RECORD, spelled::To::Host);
             out.push(Record {
                 pid: pid.to_vec(),
                 epoch: epoch.to_vec(),
                 live,
                 sid8: sid8.to_vec(),
                 path,
-                data: data.filter(util::is_hash).unwrap_or(Val::Map(Vec::new())),
+                data,
             });
             seen.push(name);
         }
