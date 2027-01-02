@@ -134,7 +134,8 @@ def last_words(q):
     c = m[-1].get("content") if m else ""
     if isinstance(c, str):
         return c, {"text"}
-    return " ".join(b.get("text", "") for b in c if b.get("type") == "text"), {b.get("type") for b in c}
+    said = [b.get("text", "") for b in c if b.get("type") == "text" and not b.get("text", "").startswith("<system-reminder>")]
+    return said[-1] if said else "", {b.get("type") for b in c}    # the last text alone: a turn that failed stays before it
 
 
 # ---------------------------------------------------------------- a session
@@ -239,12 +240,12 @@ def good(r):
 def tell(place, what):
     """The rows by event, for a reader."""
     n = {}
-    for x in P.rows(place.home):
+    for x in P.rows(place.home) + P.mod_rows(place.home):
         try:
             d = json.loads(x)
         except ValueError:
             d = {}
-        k = "{}/{}".format(d.get("src") or d.get("by") or "-", d.get("event") or d.get("ev") or d.get("kind") or "?")
+        k = str(d.get("ev"))
         n[k] = n.get(k, 0) + 1
     R.fact("{}: rows {}".format(what, json.dumps(n, sort_keys=True)))
 
@@ -254,11 +255,18 @@ def tell(place, what):
 def part_events(work, o):
     c = Place(work, "events", o)
     sid = str(uuid.uuid4())
-    runs = [("a prompt", c.session(WORDS, ["--session-id", sid])),
-            ("a subagent", c.session("stand-in: agent", ["--resume", sid])),
-            ("a turn that fails", c.session("stand-in: fail", ["--resume", sid])),
-            ("another prompt", c.session("and again", ["--resume", sid])),
-            ("/compact", c.session("/compact", ["--resume", sid]))]
+    runs, hooks = [], {}
+    for what, words, args in (("a prompt", WORDS, ["--session-id", sid]), ("another prompt", "and again", ["--resume", sid]),
+                              ("/compact", "/compact", ["--resume", sid]), ("a subagent", "stand-in: agent", []),
+                              ("a turn that fails", "stand-in: fail", [])):
+        runs.append((what, c.session(words, args)))
+        # what Claude Code says of each of the plugin's hooks: its event and its exit code
+        for ln in c.debug(r"-store hook \w+.*\] completed with status", 200):
+            m = re.search(r"-store hook (\w+).*\] completed with status (\d+)", ln)
+            hooks.setdefault(m.group(1), []).append(int(m.group(2)))
+        bad = [x for x in c.debug(r"(?i)hook.*(error|fail|not found|cannot|timed? ?out)", 40) if "stand-in" not in x]
+        R.fact("events: {}: debug lines about hooks that failed: {}".format(what, bad[:4]))
+    R.fact("events: the plugin's hooks by Claude Code's own log: {}".format(json.dumps(hooks, sort_keys=True)))
     for what, r in runs:
         R.fact("events: {}: exit {}, {} s".format(what, r["code"], r["s"]))
         if what != "a turn that fails":
@@ -285,19 +293,19 @@ def part_events(work, o):
     R.fact("events: a payload's path: {}".format(next((json.loads(d.decode("utf-8")).get("cwd") for e, _, d in got if e == "SessionStart"), None)))
 
     # the plugin's own hooks: what Claude Code said of them, and what the helper wrote
-    bad = [x for x in c.debug(r"(?i)hook.*(error|fail|not found|cannot|exited with|timed? ?out)", 40) if "stand-in" not in x]
-    R.fact("events: debug lines about hooks that failed, last session: {}".format(bad[:6]))
     tell(c, "events")
     rows = P.rows(c.home)
     mine = [x for x in rows if sid in x] or rows
     for ev in EVENTS:
-        R.check("events: the helper's log has {}".format(ev), any('"' + ev + '"' in x for x in rows), [x[:160] for x in rows[:5]])
+        R.check("events: the plugin's {} hook ran in the exec form and ended with 0".format(ev), hooks.get(ev) and not any(hooks[ev]), hooks.get(ev))
+    for ev, row in (("SessionStart", "session"), ("Stop", "stop_timing"), ("StopFailure", "stop_failure"), ("PreCompact", "precompact")):
+        R.check("events: the helper's row of {}".format(ev), any('"ev":"{}"'.format(row) in x for x in rows), [x[:160] for x in rows[:5]])
     lost = [x[:400] for x in rows if "native_fallback" in x or "runtime_missing" in x or "helper_missing" in x]
     R.check("events: no row says that a helper was missing or fell back", rows and not lost, lost)
     R.check("events: no marker", not P.markers(c.home), P.markers(c.home))
     R.check("events: the rows name the session", len(mine) > 0 and sid in "".join(mine), [x[:160] for x in rows[:3]])
-    mod = [x for x in rows if re.search(r'"(?:src|source|by|via)":"mod"', x)]
-    R.check("events: the mod's own calls wrote rows through the .exe", mod, [x[:200] for x in rows[:6]])
+    mod = P.mod_rows(c.home)
+    R.check("events: the mod's own calls wrote rows through the .exe", mod and not any("helper_missing" in x for x in mod), [x[:300] for x in mod[:6]])
 
     # the real payloads once more, through both helpers
     exe = os.path.join(c.plugin, "scripts", P.brand(REPO) + "-store.exe")
@@ -317,6 +325,22 @@ def pids(path):
             return [int(x) for x in f.read().split() if x.isdigit()]
     except OSError:
         return []
+
+
+def runs(pid):
+    """Whether the process runs (Windows): it can be opened and has not ended."""
+    import ctypes
+    k = ctypes.WinDLL("kernel32")
+    k.OpenProcess.restype = ctypes.c_void_p
+    k.WaitForSingleObject.argtypes = (ctypes.c_void_p, ctypes.c_uint32)
+    k.CloseHandle.argtypes = (ctypes.c_void_p,)
+    h = k.OpenProcess(0x100000, False, pid)    # SYNCHRONIZE
+    if not h:
+        return False
+    try:
+        return k.WaitForSingleObject(h, 0) != 0
+    finally:
+        k.CloseHandle(h)
 
 
 def part_hang(work, o):
@@ -344,9 +368,9 @@ def part_closed(work, o):
     p.kill()    # Claude Code alone, not what it started
     p.communicate()
     t = time.monotonic()
-    while P.processes(c.w) and time.monotonic() - t < 15:
-        time.sleep(0.2)
-    R.fact("closed: {} helper starts; the last program was gone {} s after Claude Code".format(len(pids(note)), round(time.monotonic() - t, 1)))
+    while any(runs(x) for x in pids(note)) and time.monotonic() - t < 15:
+        time.sleep(0.05)
+    R.fact("closed: {} helper starts; the last helper was gone {} s after Claude Code".format(len(pids(note)), round(time.monotonic() - t, 1)))
     none_left(c, "closed", 0)
 
 
@@ -357,7 +381,7 @@ def part_missing(work, o):
     R.check("missing: the session goes on without the .exe", good(r), (r, c.debug("(?i)error")))
     tell(c, "missing")
     R.fact("missing: what Claude Code says of it: {}".format(c.debug(r"(?i)hook.*(error|fail|not found|cannot|ENOENT)", 3)))
-    rows = P.rows(c.home)
+    rows = P.mod_rows(c.home)
     R.check("missing: the mod's row says that the helper is missing", any("helper_missing" in x for x in rows), [x[:200] for x in rows[:5]])
     none_left(c, "missing")
 

@@ -4629,7 +4629,12 @@ class PcRound(unittest.TestCase):
         def text(root, *p):
             with open(os.path.join(root, *p), encoding="utf-8") as f:
                 return f.read()
-        self.assertRegex(text(dst, "scripts", "afk-compact-store"), r"(?m)^store_windows_routed=1$")
+        sh = text(dst, "scripts", "afk-compact-store")
+        self.assertRegex(sh, r"(?m)^store_windows_routed=1$")
+        self.assertNotIn("@routed-", sh)
+        with open(os.path.join(REPO, "src", "launcher.tmpl"), encoding="utf-8") as f:
+            for block in re.findall(r"(?ms)^ *# @routed-begin\n(.*?)^ *# @routed-end$", f.read()):
+                self.assertIn(block, sh)    # the lines that are there only once Windows routes
         self.assertRegex(text(dst, "hooks", "lib", "platform.ts"), r"(?m)^export const WINDOWS_ROUTING: boolean = true$")
         hooks = [h for g in json.loads(text(dst, "hooks", "hooks.json"))["hooks"].values() for x in g for h in x["hooks"]]
         self.assertEqual({h["command"] for h in hooks}, {"${CLAUDE_PLUGIN_ROOT}/scripts/afk-compact-store"})

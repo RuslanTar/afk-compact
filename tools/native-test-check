@@ -419,6 +419,9 @@ def read_pids(path, n, limit):
 
 def l_vectors(h, ctx):
     files = list(PORTED_VECTORS)  # on Windows too: W-TIME's zone data answers the tz lines
+    if os.name == "nt" and not shutil.which("git"):
+        files.remove("repo_check")    # its lines make a repository first
+        ctx.note("vectors: repo_check left out, no git on PATH (the git-bash variant runs it)")
     if " " in h.exe:
         raise NotRun("vectors-check splits --helper cmd= on spaces, and the helper's path has one: {}".format(h.exe))
     vc = os.path.join(REPO, "tools", "vectors-check")

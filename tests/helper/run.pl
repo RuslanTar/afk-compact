@@ -3298,7 +3298,7 @@ sub child_env {
     $e{PATH} = join(':', @pre, child_git_dir(), '/usr/bin', '/bin', '/usr/sbin', '/sbin');
     $e{HOME} = $V->{HOME};
     # on MSYS a Windows program takes its profile from USERPROFILE: the case home's Windows spelling
-    if ($^O eq 'msys' || $^O eq 'cygwin') { my $w = Isolate::win_of($V->{HOME}); $e{USERPROFILE} = $w if defined $w }
+    if ($^O eq 'msys' || $^O eq 'cygwin') { my $w = Isolate::win_of($V->{HOME}); $e{USERPROFILE} = $w if defined $w; if (defined $MODE) { for (qw(PROCESSOR_ARCHITECTURE PROCESSOR_ARCHITEW6432)) { $e{$_} = $ENV{$_} if defined $ENV{$_} } } }
     $e{TMPDIR} = "$V->{TMP}/tmpdir";
     $e{TZ} = $st->{tz} // $case->{tz} // 'UTC';
     $e{STORE_TEST_MODE} = '1';

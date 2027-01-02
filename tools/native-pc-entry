@@ -65,7 +65,9 @@ class Copy:
     def run(self, args, env=None, stdin=b"", prog=None, limit=60):
         t = time.monotonic()
         try:
-            r = subprocess.run((prog or [P.wide(self.entry)]) + list(args), input=stdin, capture_output=True,
+            # the program by its own argument: a command line alone takes one of at most 260 characters
+            r = subprocess.run((prog or [self.entry]) + list(args), executable=None if prog else P.wide(self.entry),
+                               input=stdin, capture_output=True,
                                env=dict(self.env, **(env or {})), cwd=self.proj, timeout=limit)
             return r.returncode, r.stdout, r.stderr, int((time.monotonic() - t) * 1000)
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -242,7 +244,7 @@ def part_long(work, o):
     R.fact("long: Perl from there: exit {}, {!r}".format(r[0], (r[1] + r[2])[:160]))
     # without the \\?\ form, as Claude Code may start it: this is the PC's own switch for long paths
     try:
-        t = subprocess.run([c.entry, "ident", "--sid", SID], capture_output=True, env=c.env, cwd=c.proj, timeout=60)
+        t = subprocess.run([c.entry, "ident", "--sid", SID], executable=c.entry, capture_output=True, env=c.env, cwd=c.proj, timeout=60)
         R.fact("long: started by its plain path: exit {}".format(t.returncode))
     except OSError as e:
         R.fact("long: started by its plain path: {}".format(e))

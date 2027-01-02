@@ -1,11 +1,13 @@
 """A copy of the plugin with Windows switched on, for the port's round on the Windows PC
 (tools/native-pc-entry, tools/native-pc-session). The repo's own plugin/ is only read.
 
-make(repo, bins, dst) writes the copy: the files of plugin/, the sh launcher with
-`store_windows_routed=1`, hooks/lib/platform.ts with WINDOWS_ROUTING true, hooks/hooks.json in the exec
+make(repo, entry, native, dst) writes the copy: the files of plugin/, the sh launcher as tools/build makes
+it once src/native/routing.json routes Windows, hooks/lib/platform.ts with WINDOWS_ROUTING true, hooks/hooks.json in the exec
 form (`command` and `args`, no shell), the Windows entry scripts/<name>-store.exe, the native helper and a
 manifest with both Windows rows. Each text it turns must be there exactly once, in its old or its new
 form; anything else ends it, so a change of the launcher cannot leave a copy that is half on."""
+import importlib.machinery
+import importlib.util
 import json
 import os
 import re
@@ -49,6 +51,21 @@ def exec_form(doc):
     return doc
 
 
+def launcher(repo):
+    """The sh launcher's text with Windows switched on, by the repo's own tools/build: some of its lines are there
+    only then, so the flag alone is no switch. Nothing is written."""
+    ld = importlib.machinery.SourceFileLoader("tools_build", os.path.join(repo, "tools", "build"))
+    b = importlib.util.module_from_spec(importlib.util.spec_from_loader(ld.name, ld))
+    ld.exec_module(b)
+    subs = b.routing()[0]
+    b.routing = lambda: (subs, 1)
+    with open(os.path.join(repo, "brand.json"), encoding="utf-8") as f:
+        text = b.launcher_text(json.load(f))
+    if not re.search(r"(?m)^store_windows_routed=1$", text):
+        raise ValueError("tools/build made a launcher that does not route Windows")
+    return text
+
+
 def _edit(path, how):
     with open(path, encoding="utf-8", newline="") as f:
         text = f.read()
@@ -62,7 +79,7 @@ def make(repo, entry, native, dst):
     top = wide(dst)
     shutil.copytree(os.path.join(repo, "plugin"), top, ignore=shutil.ignore_patterns("tests", "native", ".DS_Store"))
     scripts = os.path.join(top, "scripts")
-    _edit(os.path.join(scripts, name + "-store"), lambda t: turn(t, "store_windows_routed=0", "store_windows_routed=1", "the sh launcher"))
+    _edit(os.path.join(scripts, name + "-store"), lambda _: launcher(repo))
     line = "export const WINDOWS_ROUTING: boolean = "
     _edit(os.path.join(top, "hooks", "lib", "platform.ts"), lambda t: turn(t, line + "false", line + "true", "platform.ts"))
     _edit(os.path.join(top, "hooks", "hooks.json"), lambda t: json.dumps(exec_form(json.loads(t)), indent=2) + "\n")
@@ -118,12 +135,23 @@ def find_claude():
     return None
 
 
-def rows(home):
-    """Every row of the logs below home, as text."""
+def mod_rows(home):
+    """The rows the mod wrote, as text: <sid>.jsonl through the helper, <sid>/events/*.json without one."""
     out = []
     for d, _, fs in os.walk(wide(home)):
         for f in sorted(fs):
-            if f.endswith(".classic.jsonl") or (f.endswith(".jsonl") and "classic" in f):
+            if re.match(r"^[0-9a-f-]{36}\.jsonl$", f) or (os.path.basename(d) == "events" and f.endswith(".json")):
+                with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
+                    out += [x for x in fh.read().splitlines() if x]
+    return out
+
+
+def rows(home):
+    """Every row of the hooks' logs below home, as text."""
+    out = []
+    for d, _, fs in os.walk(wide(home)):
+        for f in sorted(fs):
+            if f.endswith(".classic.jsonl"):
                 with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
                     out += fh.read().splitlines()
     return out

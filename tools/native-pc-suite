@@ -44,6 +44,7 @@ import time
 sys.dont_write_bytecode = True
 REPO = os.path.realpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.join(REPO, "tools", "lib"))
+import pc_plugin  # noqa: E402
 import win_owner  # noqa: E402
 CASES = os.path.join(REPO, "tests", "helper", "cases")
 GROUPS = ("windows", "commands", "rest", "rulings")
@@ -110,16 +111,11 @@ def msys(p):
 
 
 def routed_plugin(dst, name):
-    """A copy of plugin/ whose launcher may route to the native helper on Windows."""
+    """A copy of plugin/ with the launcher that tools/build makes once Windows routes."""
     shutil.copytree(os.path.join(REPO, "plugin"), dst)
     p = os.path.join(dst, "scripts", name + "-store")
-    with open(p, "rb") as f:
-        data = f.read()
-    new, n = re.subn(rb"(?m)^store_windows_routed=[01]$", b"store_windows_routed=1", data)
-    if n != 1:
-        raise SystemExit("native-pc-suite: {} has {} store_windows_routed lines, want 1".format(p, n))
-    with open(p, "wb") as f:
-        f.write(new)
+    with open(p, "w", encoding="utf-8", newline="\n") as f:
+        f.write(pc_plugin.launcher(REPO))
     return dst
 
 

@@ -1583,6 +1583,8 @@ class Runner:
         if WINDOWS:
             if ctrl_c:    # CREATE_NEW_CONSOLE, hidden: send() reaches it through that console
                 kw["creationflags"] = 0x10
+                # a runner started in a process group of its own has Ctrl-C switched off, and hands that on
+                __import__("ctypes").windll.kernel32.SetConsoleCtrlHandler(None, False)
                 si = subprocess.STARTUPINFO()
                 si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
                 si.wShowWindow = 0    # SW_HIDE
