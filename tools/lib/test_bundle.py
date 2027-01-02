@@ -250,7 +250,6 @@ class Routed(Case):
         for m in (T, R):
             self.put(m, "REPO", self.clone)
         self.put(R, "make_notices", lambda src, plans: "notices\n")
-        self.put(R.platform, "system", lambda: "Darwin")
         with open(os.path.join(self.clone, "brand.json"), encoding="utf-8") as f:
             self.brand = json.load(f)["name"]
         with open(os.path.join(self.clone, "native", "src", "entry", "table.rs"), encoding="utf-8") as f:
@@ -275,8 +274,13 @@ class Routed(Case):
         folder = os.path.join(self.d, "release")
         shutil.rmtree(folder, ignore_errors=True)
         out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = R.main(["--out", folder])
+        real = R.platform.system
+        R.platform.system = lambda: "Darwin"    # a release is built on a Mac; what comes after it runs on any system
+        try:
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                code = R.main(["--out", folder])
+        finally:
+            R.platform.system = real
         return folder, code, out.getvalue()
 
     def test_from_the_commit_to_the_zip(self):

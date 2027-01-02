@@ -91,8 +91,8 @@ pub fn run() -> u32 {
     call.start()
 }
 
-/// The plugin root and the plugin's name, from this file's own real path `<root>/scripts/<name>-store.exe`
-/// (ENT-2, ENT-3).
+/// The plugin root and the plugin's name, from this file's own real path, `<root>/scripts/` and the name with
+/// `-store.exe` (ENT-2, ENT-3).
 fn place() -> Option<(String, String)> {
     let me = std::env::current_exe().ok()?;
     let me = std::fs::canonicalize(&me).unwrap_or(me);
@@ -377,11 +377,8 @@ impl Call {
         if self.hook || self.bar {
             return 0;
         }
-        let _ = writeln!(
-            std::io::stderr(),
-            "{}-store: cannot start {file}: {why}",
-            self.name
-        );
+        let me = self.name.clone() + "-store";
+        let _ = writeln!(std::io::stderr(), "{me}: cannot start {file}: {why}");
         if Path::new(file).exists() { 126 } else { 127 }
     }
 

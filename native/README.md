@@ -41,7 +41,7 @@ Windows binaries are built on every step; running them waits for a Windows machi
 
 ## The Windows entry
 
-`src/entry/` is a second program of this crate (`[[bin]] entry`), for Windows alone: `scripts/<name>-store.exe`, which
+`src/entry/` is a second program of this crate (`[[bin]] entry`), for Windows alone: the launcher's name with `.exe`, in `scripts/`, which
 starts the helper where the sh launcher cannot (tests/launcher/SPEC.md; its module text says which file holds which
 rule). It uses `windows-sys` and none of the other crates, and the helper takes two of its files (`form.rs`, `owner.rs`).
 It is switched off: no release holds it while `src/native/routing.json` has `windows_routed` false, and `tools/release`
@@ -52,7 +52,7 @@ The launcher's cases run against it on Windows, with the stub of SPEC.md section
 example of this crate):
 
     cargo zigbuild --locked --release --target x86_64-pc-windows-gnu --bin entry --example stub-helper
-    py tools\helper-replay --cases --entry <dir>\<name>-store.exe --stub <dir>\stub.exe --windows-routed 0
+    py tools\helper-replay --cases --entry <dir>\entry.exe --stub <dir>\stub.exe --windows-routed 0
 
 ## Size
 
