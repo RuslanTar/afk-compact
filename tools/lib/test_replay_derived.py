@@ -377,6 +377,25 @@ class AwayFromShortPid(unittest.TestCase):
         p = self.run_probe(3)
         self.assertEqual((p.returncode, p.stdout.strip()), (3, b"True"), p.stderr[-800:])
 
+    def test_on_windows_the_same_run_starts_again(self):
+        # no fork there: each short pid waits for the next process, which takes another number
+        prog = ("import os, sys; sys.path.insert(0, {lib!r}); sys.dont_write_bytecode = True\n"
+                "from test_replay_tz import load_replay\n"
+                "hr = load_replay()\n"
+                "hr.WINDOWS, hr.__file__ = True, {me!r}\n"
+                "n = int(os.environ.get(hr.SHORT_PIDS) or 0)\n"
+                "r = hr.away_from_short_pid(os.getpid() + (1 if n < 2 else 0), sys.argv[1:])\n"
+                "if r is None:\n"
+                "    print(n, sys.argv[1:], flush=True)\n"
+                "sys.exit(3 if r is None else r)\n")
+        import subprocess, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            me = os.path.join(d, "x.py")
+            with open(me, "w") as f:
+                f.write(prog.format(lib=HERE, me=me))
+            p = subprocess.run([sys.executable, "-B", me, "--a", "b c"], capture_output=True, timeout=120)
+        self.assertEqual((p.returncode, p.stdout.strip()), (3, b"2 ['--a', 'b c']"), p.stderr[-800:])
+
     def test_at_or_above_the_floor_nothing_forks(self):
         hr = load_replay()
         self.assertIsNone(hr.away_from_short_pid(1))

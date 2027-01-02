@@ -1096,7 +1096,7 @@ class XPortStrict(unittest.TestCase):
         # stood in too; the pid is made short and a fork fails the test, whatever pid the run got
         with mock.patch.object(LC, "main", lambda a, root: seen.append(a) or 0), \
                 mock.patch.object(hr, "install_cleanup", lambda: None), \
-                mock.patch.object(hr, "away_from_short_pid", lambda: None), \
+                mock.patch.object(hr, "away_from_short_pid", lambda argv=None: None), \
                 mock.patch.object(hr.os, "getpid", return_value=731), \
                 mock.patch.object(hr.os, "fork", side_effect=AssertionError("main forked the test process"),
                                   create=True), \

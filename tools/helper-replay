@@ -2714,7 +2714,21 @@ def selftest(a):
     return 1 if bad else 0
 
 
-def away_from_short_pid(floor=1000):
+SHORT_PIDS = "STORE_REPLAY_SHORT_PIDS"
+
+
+def _windows_from_short_pid(argv, floor):
+    """away_from_short_pid on Windows, where low numbers are common and nothing forks: the same run in a
+    child, which does the same when its pid is short too. Each waits for its child, so no number comes twice."""
+    n = int(os.environ.get(SHORT_PIDS) or 0)
+    if argv is None or os.getpid() >= floor or n >= 250:
+        return None
+    child = subprocess.Popen([sys.executable, "-B", os.path.abspath(__file__)] + list(argv), env=dict(os.environ, **{SHORT_PIDS: str(n + 1)}))
+    _CHILDREN.append(child)
+    return child.wait()
+
+
+def away_from_short_pid(floor=1000, argv=None):
     """$RUNNER_PID is this process's pid, and the runner rule masks it as a whole word only from 4
     digits on (a shorter number stands for it only after `pid:`, `pid-exit:` or `pid=`, where a
     recorder in a container or a wrapped pid counter left one). A replay that starts below that
@@ -2722,7 +2736,9 @@ def away_from_short_pid(floor=1000):
     $TMP/procs and load record names can hold bare) would fail records for its own pid. On unix, such a
     process forks until a child's pid is at least `floor`; the child goes on as the replay
     (None), and the parent forwards SIGINT, SIGTERM and SIGHUP to it and returns its exit code.
-    Children below the floor end at once. Elsewhere, or at or above the floor: None."""
+    Children below the floor end at once. At or above the floor: None. On Windows: _windows_from_short_pid."""
+    if WINDOWS:
+        return _windows_from_short_pid(argv, floor)
     if os.name != "posix" or os.getpid() >= floor:
         return None
     child = None
@@ -2752,7 +2768,8 @@ def away_from_short_pid(floor=1000):
 
 def main(argv):
     sys.stdout.reconfigure(line_buffering=True)
-    code = away_from_short_pid()
+    code = away_from_short_pid(argv=argv)
+    os.environ.pop(SHORT_PIDS, None)
     if code is not None:
         return code
     install_cleanup()
