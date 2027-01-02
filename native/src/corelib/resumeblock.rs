@@ -109,22 +109,27 @@ fn other_live(rc: &mut RunCtx, sid: &[u8]) -> bool {
 
 /// resumeblock::arm: at a resume, the block still pending for this session id goes to the first turn: its
 /// record is renamed to resume-armed.json, so one process has it. Nothing for a record of another
-/// session, a settled or claimed one, a link, or while another process of the session runs.
-pub fn arm(rc: &mut RunCtx, dir: &[u8], sid: &[u8]) {
+/// session, a settled or claimed one, a link, or while another process of the session runs. True: that
+/// process alone stood in the way.
+pub fn arm(rc: &mut RunCtx, dir: &[u8], sid: &[u8]) -> bool {
     let file = util::join(&[dir, b"/resume-pending.json"]);
     let armed = util::join(&[dir, b"/resume-armed.json"]);
     let Some(j) = own_file(&file).then(|| record(&file)).flatten() else {
-        return;
+        return false;
     };
     let own = util::plain_at(&j, "session_id").is_some_and(|s| util::eq(&s, &PStr::bytes(sid)));
     let Some(nonce) = pending_nonce(&j).filter(|_| own) else {
-        return;
+        return false;
     };
     let claimed = util::join(&[dir, b"/resume-claimed/", &nonce]);
-    if fs::path(&claimed).exists() || fs::path(&armed).is_symlink() || other_live(rc, sid) {
-        return;
+    if fs::path(&claimed).exists() || fs::path(&armed).is_symlink() {
+        return false;
+    }
+    if other_live(rc, sid) {
+        return true;
     }
     let _ = std::fs::rename(fs::path(&file), fs::path(&armed));
+    false
 }
 
 /// resumeblock::settle_armed: at a main Stop, an armed block the first turn did not take is settled

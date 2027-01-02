@@ -134,7 +134,7 @@ impl Git for Timed {
             timeout_ms,
             ..c.clone()
         });
-        let cut = timeout_ms < c.timeout_ms && r.as_ref().is_some_and(|r| r.timed_out);
+        let cut = timeout_ms < c.timeout_ms;
         (r, cut)
     }
 }
