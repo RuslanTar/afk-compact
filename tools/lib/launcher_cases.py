@@ -1691,7 +1691,7 @@ class Runner:
 
     def check(self, exp, work, vals, argv, stdin, rc, ms, proc, t0, snaps):
         bad = []
-        vals = dict(vals, ENTRY_PID=str(proc.pid), RUNNER_PID=str(os.getpid()))
+        vals = dict(vals, ENTRY_PID=str(getattr(proc, "pid", None)), RUNNER_PID=str(os.getpid()))
         with open(os.path.join(work, ".stdout"), "rb") as f:
             out = f.read()
         with open(os.path.join(work, ".stderr"), "rb") as f:

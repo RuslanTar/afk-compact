@@ -116,7 +116,7 @@ PLAN_RULES = {
     "W-PATH-3": "absolute means /... on unix, and X:/... or //... on Windows after W-PATH-1; prefix checks (unsafe "
                 "roots, inside-repo, private-path classes) compare case-insensitively on Windows",
     "W-PATH-4": "Windows home = HOME if set and not empty (normalised), else USERPROFILE, as the mod's windowsHome "
-                "does (plugin/hooks/lib/platform.ts:74-77) and tests/contract/env.json's HOME notes say; the account "
+                "does (plugin/hooks/lib/platform.ts:88-91) and tests/contract/env.json's HOME notes say; the account "
                 "home for settings = the profile folder from the OS, not an environment variable, keeping today's "
                 "intent; the mod follows the same rule (W-MOD-3)",
     "W-PATH-5": "the base of the task output files on Windows follows P-W8's answer",
@@ -318,7 +318,9 @@ PROBE_SESSION_RULES = {
                 "could keep a lock or a file open",
     "W-PATH-2": "; C:\\ and C:/ both arrive in one session (the P-W3 row of PROBES.md: the shell form's "
                 "CLAUDE_PLUGIN_ROOT and CLAUDE_PROJECT_DIR as C:/..., exec-form args and env, the powershell form's "
-                "env, the mod's root and the payload's cwd as C:\\...), and the helper writes one form (W-PATH-1); no "
+                "env, the mod's root and the payload's cwd as C:\\...), and the helper writes one form (W-PATH-1); "
+                "one exception: the path operands of a command line are read as /c/x too, since a call may come from Git "
+                "Bash's side (tests/launcher/SPEC.md, CMD-3; native/src/entry/border.rs); no "
                 "MSYS /c/ spelling reached a native program in the logged values (a native child of Git Bash got HOME"
                 " and TEMP in Windows form), which supports the decision that W-PATH-2 reads no "
                 "/c/ (a later probe run logged /c/ only in the MSYS shells' own values, "
@@ -714,7 +716,7 @@ class Planted(unittest.TestCase):
             t = f.read()
         with open(self.path("plugin/hooks/lib/helper.ts"), "w", encoding="utf-8") as f:
             f.write("// planted\n" + t)
-        self.fails(r"^SRC W-MOD-2 plugin/hooks/lib/helper\.ts:76: lines 76 hold none of ")
+        self.fails(r"^SRC W-MOD-2 plugin/hooks/lib/helper\.ts:82: lines 82 hold none of ")
 
     def test_brand_rule_and_tokens(self):
         """BRAND: a line of the contract naming the plugin (brand.json's name) literally fails; a
