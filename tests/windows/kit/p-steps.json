@@ -85,7 +85,7 @@
       "title": "The case suite in mixed mode: the cases about Windows pids, paths and files",
       "variants": ["git-bash"],
       "needs": ["file:kit/bin/store-windows-{arch}.exe"],
-      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-suite", "--native", "{kit}/kit/bin/store-windows-{arch}.exe", "--perl", "{perl}", "--repo-tmp", "{fixtures_tmp}", "--groups", "windows"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-suite", "--native", "{kit}/kit/bin/store-windows-{arch}.exe", "--perl", "{perl}", "--repo-tmp", "{fixtures_tmp}", "--groups", "windows", "--batch", "8"],
       "timeout_s": 3600,
       "mac": "skip",
       "serves": "the ported commands native, the rest in Git Bash's Perl; a failing case runs again in Perl alone"
@@ -95,7 +95,7 @@
       "title": "The case suite in mixed mode: the nine commands' cases, the rest, then the rulings cases spread evenly until the time is over",
       "variants": ["git-bash"],
       "needs": ["file:kit/bin/store-windows-{arch}.exe"],
-      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-suite", "--native", "{kit}/kit/bin/store-windows-{arch}.exe", "--perl", "{perl}", "--repo-tmp", "{fixtures_tmp}", "--groups", "commands,rest,rulings"],
+      "argv": ["{py}", "-X", "utf8", "-B", "tools/native-pc-suite", "--native", "{kit}/kit/bin/store-windows-{arch}.exe", "--perl", "{perl}", "--repo-tmp", "{fixtures_tmp}", "--groups", "commands,rest,rulings", "--batch", "8"],
       "timeout_s": 21600,
       "long": true,
       "mac": "skip",
