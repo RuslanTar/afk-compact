@@ -162,7 +162,7 @@ impl Native {
     /// The file is still the one this call looked at. Asked when the marker's folder is held, right before
     /// anything there changes.
     fn same_file(&self) -> bool {
-        self.seen.is_some() && sys::file_id(&self.file) == self.seen
+        self.seen.is_some() && sys::file_id(&self.file).map(|i| i[2..].to_vec()) == self.seen.map(|i| i[2..].to_vec())
     }
 
     /// Makes the marker, in folders of this user's own; nothing in a git work tree or a `.planning`

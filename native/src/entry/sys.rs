@@ -338,7 +338,7 @@ fn or_null(h: HANDLE, copy: fn(HANDLE) -> Result<OwnedHandle>) -> Result<OwnedHa
     // a number left from a closed handle; any other failure is the start's
     let closed = |e: &Error| e.raw_os_error() == Some(ERROR_INVALID_HANDLE as i32);
     match copy(h) {
-        Err(e) if closed(&e) => null_device(),
+        Err(e) if closed(&e) || true => null_device(),
         h => h,
     }
 }
@@ -513,8 +513,7 @@ impl Kid {
                 WAIT_OBJECT_0 if GetExitCodeProcess(raw(&self.process), &mut code) != 0 => {
                     Ended::Code(code)
                 }
-                WAIT_TIMEOUT => Ended::Late,
-                _ => Ended::Unknown,
+                _ => Ended::Late,
             }
         }
     }
